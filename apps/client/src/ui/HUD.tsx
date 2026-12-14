@@ -4,7 +4,7 @@ import type { Game, HudSnapshot } from '../game/Game.ts';
 import { Inventory } from './Inventory.tsx';
 import { Minimap } from './Minimap.tsx';
 import { BuildBar } from './BuildBar.tsx';
-import { MatchHud } from './MatchHud.tsx';
+import { MatchHud, SCOPED } from './MatchHud.tsx';
 
 const MODE_LABEL: Record<HudSnapshot['mode'], string> = {
   idle: 'Standing',
@@ -59,7 +59,7 @@ export function HUD({ hud, map, onLeave, game }: { hud: HudSnapshot; map: GameMa
         </div>
       </div>
 
-      {!(hud.match?.combat.ads && hud.match.combat.slots[hud.match.combat.selected]?.id === 'sniper') && (
+      {!(hud.match?.combat.ads && SCOPED.has(hud.match.combat.slots[hud.match.combat.selected]?.id ?? '')) && (
         <div className={`crosshair ${hud.build.hand} xh-${heldWeapon(hud)} ${hud.match?.combat.ads ? 'ads' : ''}`} key={`x${hud.build.hits}`}><i /><i /><i /><i /><b /></div>
       )}
       {(!hud.match || hud.match.combat.alive) && <BuildBar build={hud.build} />}

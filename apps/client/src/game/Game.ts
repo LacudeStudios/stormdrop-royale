@@ -340,7 +340,7 @@ export class Game {
 
     const [mdx, mdy] = this.input.consumeMouse();
     // Slower look while aiming down sights (more so with the sniper scope).
-    const ads = this.combat?.ads ? (this.combat.holding === 'sniper' ? 0.3 : 0.65) : 1;
+    const ads = this.combat?.ads ? (this.combat.holding === 'sniper' ? 0.3 : this.combat.holding === 'dmr' ? 0.45 : 0.65) : 1;
     this.cam.applyMouse(mdx * ads, mdy * ads);
     let pressed = this.input.consumePressed();
     if (this.combat) pressed = this.combat.handleKeys(pressed);
@@ -498,7 +498,7 @@ export class Game {
     this.syncLook();
 
     // Aim down sights: zoom in.
-    const fov = combat.ads ? (combat.holding === 'sniper' ? 22 : 52) : 70;
+    const fov = combat.ads ? (combat.holding === 'sniper' ? 22 : combat.holding === 'dmr' ? 34 : 52) : 70;
     if (Math.abs(this.camera.fov - fov) > 0.05) {
       this.camera.fov += (fov - this.camera.fov) * Math.min(1, dt * 14);
       this.camera.updateProjectionMatrix();
@@ -649,7 +649,20 @@ export class Game {
   private airTime = 0;
 
   /** Listener position, footsteps, landing thumps and the storm rumble. */
+  /** Music that was playing before the emote started (restored when it ends). */
+  private musicBeforeDance: 'off' | 'lobby' | null = null;
+
   private updateSound(dt: number): void {
+    // Emoting plays the dance track; moving (which ends the emote) brings back what was on before.
+    const dancing = this.character.isEmoting && !this.showcase;
+    if (dancing && this.musicBeforeDance === null) {
+      const now = sound.musicPlaying;
+      this.musicBeforeDance = now === 'dance' ? 'off' : now;
+      sound.music('dance');
+    } else if (!dancing && this.musicBeforeDance !== null) {
+      sound.music(this.musicBeforeDance);
+      this.musicBeforeDance = null;
+    }
     if (this.showcase) return;
     sound.setListener(this.camera.position.x, this.camera.position.y, this.camera.position.z, this.cam.yaw);
     const s = this.state;

@@ -1,5 +1,8 @@
 import { COSMETIC } from '@stormdrop/shared';
 import { AMMO_TYPES, WEAPONS, isWeapon, type ItemId } from '@stormdrop/shared';
+
+/** Guns that show a scope when aiming: every sniper and marksman rifle. */
+export const SCOPED = new Set(['sniper', 'dmr']);
 import type { MatchHud as MatchHudData } from '../game/Game.ts';
 
 const AMMO_LABEL = { light: 'Light', medium: 'Medium', heavy: 'Heavy', shells: 'Shells' } as const;
@@ -122,7 +125,7 @@ export function MatchHud({ m, onLeave }: { m: MatchHudData; onLeave: () => void 
       )}
 
       {m.result && <ResultScreen m={m} onLeave={onLeave} />}
-      {c.ads && c.selected >= 0 && c.slots[c.selected]?.id === 'sniper' && <div className="scope" />}
+      {c.ads && c.selected >= 0 && SCOPED.has(c.slots[c.selected]?.id ?? '') && <Scope kind={c.slots[c.selected]!.id === 'dmr' ? 'dmr' : 'sniper'} />}
     </>
   );
 }
@@ -180,6 +183,49 @@ function ResultScreen({ m, onLeave }: { m: MatchHudData; onLeave: () => void }) 
         </div>
       ) : <p className="result-note">Saving your rewards…</p>}
       <button className="btn-cut" onClick={onLeave}>Back to lobby</button>
+    </div>
+  );
+}
+
+/** Rifle scope: a round lens in a black tube, posts, fine crosshairs and range marks. */
+export function Scope({ kind }: { kind: 'sniper' | 'dmr' }) {
+  const dots = [-4, -3, -2, -1, 1, 2, 3, 4];
+  return (
+    <div className={`scope2 scope2-${kind}`}>
+      <svg viewBox="-100 -100 200 200" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <radialGradient id="lens" r="0.5">
+            <stop offset="0.82" stopColor="#0b1a10" stopOpacity="0" />
+            <stop offset="0.97" stopColor="#000" stopOpacity="0.55" />
+            <stop offset="1" stopColor="#000" stopOpacity="0.9" />
+          </radialGradient>
+          <mask id="hole"><rect x="-2000" y="-100" width="4000" height="200" fill="#fff" /><circle r="80" fill="#000" /></mask>
+        </defs>
+        <rect x="-2000" y="-100" width="4000" height="200" fill="#000" mask="url(#hole)" />
+        <circle r="80" fill="url(#lens)" />
+        <circle r="80" fill="none" stroke="#1d1d1d" strokeWidth="3" />
+        <circle r="78.5" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="0.6" />
+        {kind === 'sniper' ? (
+          <g fill="#000">
+            <rect x="-80" y="-1.6" width="52" height="3.2" />
+            <rect x="28" y="-1.6" width="52" height="3.2" />
+            <rect x="-1.6" y="28" width="3.2" height="52" />
+            <rect x="-1.6" y="-80" width="3.2" height="52" />
+            <rect x="-28" y="-0.25" width="56" height="0.5" />
+            <rect x="-0.25" y="-28" width="0.5" height="56" />
+            {dots.map((d) => <circle key={`h${d}`} cx={d * 6} cy={0} r="0.8" />)}
+            {dots.map((d) => <circle key={`v${d}`} cx={0} cy={d * 6} r="0.8" />)}
+          </g>
+        ) : (
+          <g>
+            <path d="M -80 0 H -9 M 9 0 H 80 M 0 9 V 80" stroke="#000" strokeWidth="1.2" fill="none" />
+            <path d="M -6 6 L 0 0.6 L 6 6" stroke="#000" strokeWidth="1" fill="none" />
+            <circle r="1.1" fill="#ff3046" />
+            <circle r="2.6" fill="#ff3046" opacity="0.25" />
+          </g>
+        )}
+      </svg>
+      <div className="scope2-glint" />
     </div>
   );
 }

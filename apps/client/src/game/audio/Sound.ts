@@ -29,6 +29,10 @@ const MAT_PITCH = { wood: 220, stone: 520, metal: 900, player: 140 } as const;
 
 /** A minor-key loop: Am – F – C – G, four bars each chord-pair, 112 BPM. */
 const BPM = 112;
+/** Emote dance track: faster, funkier, in D minor. */
+const DANCE_BPM = 124;
+const DANCE_CHORDS = [[62, 65, 69], [58, 62, 65], [60, 64, 67], [57, 61, 64]];
+const DANCE_LEAD = [74, -1, 72, 74, -1, 77, -1, 76, 74, -1, 72, -1, 69, -1, 72, -1];
 const CHORDS = [[57, 60, 64], [53, 57, 60], [48, 52, 55], [55, 59, 62]];
 const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
 
@@ -41,7 +45,7 @@ class SoundEngine {
   private vol: Volumes = { master: 0.8, music: 0.5, sfx: 0.8 };
   private listener = { x: 0, y: 0, z: 0, yaw: 0 };
   private stormNode: { src: AudioBufferSourceNode; gain: GainNode } | null = null;
-  private musicMode: 'off' | 'lobby' = 'off';
+  private musicMode: 'off' | 'lobby' | 'dance' = 'off';
   private musicTimer: number | null = null;
   private nextBeat = 0;
   private beat = 0;
@@ -374,12 +378,18 @@ class SoundEngine {
 
   // ---------------------------------------------------------------- music
 
-  /** Lobby music on, or silence (matches have no music, like most battle royales). */
-  music(mode: 'off' | 'lobby'): void {
+  /** Lobby music, the emote dance track, or silence (matches have no music otherwise). */
+  music(mode: 'off' | 'lobby' | 'dance'): void {
     if (mode === this.musicMode) return;
+    const was = this.musicMode;
     this.musicMode = mode;
     if (mode === 'off') this.stopMusic();
+    else if (was !== 'off' && this.musicTimer !== null) { this.beat = 0; this.nextBeat = this.ctx ? this.ctx.currentTime + 0.05 : 0; }
     else this.startMusic();
+  }
+
+  get musicPlaying(): 'off' | 'lobby' | 'dance' {
+    return this.musicMode;
   }
 
   private startMusic(): void {
@@ -407,7 +417,7 @@ class SoundEngine {
   /** Schedules sixteenth notes a little ahead of time (steady even if the page stutters). */
   private schedule(): void {
     const ctx = this.ctx!;
-    const step = 60 / BPM / 4;
+    const step = 60 / (this.musicMode === 'dance' ? DANCE_BPM : BPM) / 4;
     while (this.nextBeat < ctx.currentTime + 0.15) {
       this.playStep(this.beat, this.nextBeat, step);
       this.nextBeat += step;
@@ -416,6 +426,7 @@ class SoundEngine {
   }
 
   private playStep(i: number, t: number, step: number): void {
+    if (this.musicMode === 'dance') return this.danceStep(i, t, step);
     const bus = this.musicBus;
     const bar = Math.floor(i / 16);
     const s = i % 16;
@@ -456,6 +467,30 @@ class SoundEngine {
       this.tone(bus, t, step * 0.9, 'square', mtof(n + 12), mtof(n + 12), 0.035, 0.005);
     }
   }
+
+  /** One sixteenth of the dance groove: four-on-the-floor, claps, slap bass, lead hook. */
+  private danceStep(i: number, t: number, step: number): void {
+    const bus = this.musicBus;
+    const bar = Math.floor(i / 16);
+    const s = i % 16;
+    const chord = DANCE_CHORDS[bar % DANCE_CHORDS.length];
+    if (s % 4 === 0) this.tone(bus, t, 0.25, 'sine', 160, 42, 1.0);
+    if (s === 4 || s === 12) {
+      this.noiseBurst(bus, t, 0.12, 'bandpass', 1500, 1.2, 0.5);
+      this.noiseBurst(bus, t + 0.012, 0.1, 'bandpass', 1700, 1.2, 0.35);
+    }
+    if (s % 4 === 2) this.noiseBurst(bus, t, 0.05, 'highpass', 7000, 0.7, 0.22);
+    // Syncopated slap bass.
+    const bassPat = [0, -1, 0, 12, -1, 0, -1, 10, 0, -1, 12, -1, 7, -1, 10, 12];
+    const b = bassPat[s];
+    if (b >= 0) this.tone(bus, t, step * 0.9, 'square', mtof(chord[0] - 24 + b), mtof(chord[0] - 24 + b), 0.22, 0.004);
+    // Off-beat chord stabs.
+    if (s % 4 === 2) for (const n of chord) this.tone(bus, t, step * 1.2, 'sawtooth', mtof(n), mtof(n), 0.03, 0.004);
+    // Lead hook every other bar.
+    const lead = DANCE_LEAD[s];
+    if (bar % 2 === 1 && lead > 0) this.tone(bus, t, step * 1.6, 'triangle', mtof(lead + (bar % 4 === 3 ? 2 : 0)), mtof(lead + (bar % 4 === 3 ? 2 : 0)), 0.12, 0.01);
+  }
+
 }
 
 export const sound = new SoundEngine();

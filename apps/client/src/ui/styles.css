@@ -623,3 +623,11 @@ button.item-card:hover, .item-card:hover { border-color: var(--r); transform: tr
 .crosshair.xh-dmr i:nth-child(1), .crosshair.xh-dmr i:nth-child(2) { left: 19px; height: 5px; }
 .crosshair.xh-dmr i:nth-child(3), .crosshair.xh-dmr i:nth-child(4) { top: 19px; width: 5px; }
 .crosshair.xh-dmr b { left: 18px; top: 18px; width: 4px; height: 4px; border-radius: 50%; background: #ff4d6d; }
+
+/* Scope overlay (sniper and marksman rifles). */
+.scope2 { position: absolute; inset: 0; pointer-events: none; background: #000; overflow: hidden; animation: scope-in .14s ease-out; }
+.scope2 svg { position: absolute; left: 50%; top: 50%; height: 100vh; width: 100vw; transform: translate(-50%, -50%); overflow: visible; }
+.scope2 { background: transparent; }
+.scope2-glint { position: absolute; left: 50%; top: 50%; width: 80vh; height: 80vh; transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(circle at 32% 28%, rgba(180, 220, 255, 0.10), transparent 34%), radial-gradient(circle, rgba(40, 90, 60, 0.06), rgba(0, 0, 0, 0) 70%); }
+@keyframes scope-in { from { transform: scale(1.08); opacity: 0; } to { transform: none; opacity: 1; } }
