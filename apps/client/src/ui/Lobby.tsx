@@ -219,7 +219,7 @@ function LobbyTab({ party, list, me, isLeader, search, searching, lobby, data, o
                       <b>{m.name}{m.leader && <i className="crown" title="Party leader">LEADER</i>}</b>
                       <small>Level {m.level}{m.connected ? '' : ' · reconnecting…'}</small>
                     </span>
-                    <span className={`ready ${m.ready ? 'on' : ''}`}>{m.leader ? 'Leader' : m.ready ? 'Ready' : 'Not ready'}</span>
+                    <span className={`ready ${m.ready ? 'on' : ''}`}>{m.leader ? '' : m.ready ? 'Ready' : 'Not ready'}</span>
                     {isLeader && m.id !== me && !busy && <button className="mini danger" onClick={() => lobby?.kick(m.id)} title="Remove from party">Remove</button>}
                   </li>
                 ))}

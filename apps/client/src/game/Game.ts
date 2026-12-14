@@ -798,10 +798,11 @@ export class Game {
     const fx = -Math.sin(sc.yaw), fz = -Math.cos(sc.yaw);
     const rx = Math.cos(sc.yaw), rz = -Math.sin(sc.yaw);
     const n = sc.models.length;
-    const dist = n > 2 ? 5.6 : 4.4;
+    const dist = n > 2 ? 5.2 : n > 1 ? 4.2 : 3.4;
+    const off = n > 2 ? 1.6 : 1.0;
     const y = sc.models[0].root.position.y;
-    this.camera.position.set(sc.centre.x + fx * dist + rx * 1.1, y + 1.45, sc.centre.z + fz * dist + rz * 1.1);
-    this.camera.lookAt(sc.centre.x + rx * 1.1, y + 1.0, sc.centre.z + rz * 1.1);
+    this.camera.position.set(sc.centre.x + fx * dist + rx * off, y + 1.3, sc.centre.z + fz * dist + rz * off);
+    this.camera.lookAt(sc.centre.x + rx * off, y + 1.0, sc.centre.z + rz * off);
     this.renderPos.set(sc.centre.x, y, sc.centre.z);
   }
 
