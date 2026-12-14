@@ -496,3 +496,5 @@ button.item-card:hover, .item-card:hover { border-color: var(--r); transform: tr
 .lobby-tabs { overflow-x: auto; scrollbar-width: none; }
 .lobby-body { overflow: hidden; }
 .lobby-wallet { flex-shrink: 0; }
+.fullscreen-btn { height: 44px; padding: 0 14px; background: var(--volt); color: var(--ink); border: 0; cursor: pointer; font-family: var(--font-display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 15px; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
+.fullscreen-btn:hover { filter: brightness(1.1); }

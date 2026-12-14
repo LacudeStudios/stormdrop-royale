@@ -159,6 +159,7 @@ export function Lobby({ onLineup, onPractice, quality, onQuality }: Props) {
             <i style={{ width: `${Math.round((lvl.into / lvl.need) * 100)}%` }} />
           </div>
           <div className="bolts" title="Bolts: earned by playing and from challenges"><b>{profile.bolts.toLocaleString()}</b><small>Bolts</small></div>
+          <FullscreenButton />
           <div className="who"><b>{profile.username}</b><small>{profile.guest ? 'Guest account' : 'Signed in'}</small></div>
         </div>
       </header>
@@ -601,4 +602,28 @@ function avatarColor(look: string): string {
   let h = 0;
   for (const ch of look) h = (h * 31 + ch.charCodeAt(0)) % 360;
   return `hsl(${h} 60% 45%)`;
+}
+
+/** Fill the whole screen (browsers only allow this after a click). Inside an embed, opens the game in its own tab. */
+function FullscreenButton() {
+  const [on, setOn] = useState(!!document.fullscreenElement);
+  useEffect(() => {
+    const f = () => setOn(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', f);
+    return () => document.removeEventListener('fullscreenchange', f);
+  }, []);
+  const embedded = window.self !== window.top;
+  const click = () => {
+    if (embedded) {
+      window.open(location.href, '_blank', 'noopener');
+      return;
+    }
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void document.documentElement.requestFullscreen?.().catch(() => {});
+  };
+  return (
+    <button className="fullscreen-btn" onClick={click} title={embedded ? 'Open the game in its own tab' : on ? 'Exit fullscreen' : 'Fullscreen'}>
+      {embedded ? 'Open full screen' : on ? 'Exit fullscreen' : 'Fullscreen'}
+    </button>
+  );
 }
