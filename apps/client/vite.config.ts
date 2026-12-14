@@ -32,7 +32,7 @@ function devScreenshots(): Plugin {
 }
 
 export default defineConfig({
-  // Relative paths: the built game works from any folder (e.g. https://<user>.gitlab.io/<project>/).
+  // Relative paths: the built game works from any folder (e.g. https://<user>.github.io/<repo>/).
   base: './',
   plugins: [react(), devScreenshots()],
   server: { port: 5173 },
