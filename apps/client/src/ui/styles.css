@@ -510,3 +510,15 @@ button.item-card:hover, .item-card:hover { border-color: var(--r); transform: tr
 .item-card .art.has-pic { height: 170px; }
 .pass-tier .art.has-pic { height: 96px; }
 .art img { position: absolute; inset: 6px 0 0; width: 100%; height: calc(100% - 6px); object-fit: contain; filter: drop-shadow(0 6px 8px rgba(0,0,0,0.45)); pointer-events: none; }
+.fill-toggle { margin-top: 8px; }
+.fill-toggle button { padding: 6px 10px; }
+
+/* Knocked / revive */
+.downed-panel { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); text-align: center; pointer-events: none; }
+.downed-panel b { display: block; font-family: var(--font-display); font-style: italic; font-weight: 900; text-transform: uppercase; font-size: 34px; color: #ff4d5e; text-shadow: 0 3px 0 rgba(0,0,0,0.5); }
+.downed-panel small { display: block; margin: 2px 0 8px; color: #fff; opacity: 0.9; }
+.downed-bar { width: 260px; height: 10px; background: rgba(0,0,0,0.55); clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+.downed-bar div { height: 100%; background: #ff4d5e; transition: width 0.2s linear; }
+.downed-bar div.reviving { background: var(--cyan); }
+.revive-prompt { bottom: 32%; }
+.revive-pct { margin-left: 6px; color: var(--cyan); font-weight: 800; }

@@ -4,7 +4,8 @@
  * Rules (from the design):
  *  - a group (a party, or one player) is never split across teams;
  *  - a group bigger than the mode's team size can't queue for it;
- *  - incomplete teams are filled with other queued groups where they fit, then with bots;
+ *  - incomplete teams are filled with other queued groups where they fit, then with bots,
+ *    unless the group chose "no fill": then it keeps its team to itself, short-handed;
  *  - a match holds at most 50 players (whole teams only: 48 in trios).
  */
 export const MODES = { solo: 1, duos: 2, trios: 3, squads: 4 } as const;
@@ -21,6 +22,8 @@ export interface QueuedGroup<M = string> {
   members: M[];
   /** When the group started searching (ms). */
   since: number;
+  /** false: the group plays alone, no strangers or bots in its team (default true). */
+  fill?: boolean;
 }
 
 export interface TeamPlan<M = string> {
@@ -42,18 +45,23 @@ export function planTeams<M>(groups: QueuedGroup<M>[], mode: Mode, fillBots = tr
   const maxTeams = capacity(mode) / size;
   const sorted = [...groups].sort((a, b) => b.members.length - a.members.length || a.since - b.since);
   const teams: M[][] = [];
+  /** Whether each team takes strangers and bots. */
+  const fills: boolean[] = [];
   const leftover: QueuedGroup<M>[] = [];
   for (const g of sorted) {
     if (g.members.length > size || g.members.length === 0) {
       leftover.push(g);
       continue;
     }
-    const team = teams.find((t) => t.length + g.members.length <= size);
-    if (team) team.push(...g.members);
-    else if (teams.length < maxTeams) teams.push([...g.members]);
-    else leftover.push(g);
+    const fill = g.fill !== false;
+    const ti = fill ? teams.findIndex((t, i) => fills[i] && t.length + g.members.length <= size) : -1;
+    if (ti >= 0) teams[ti].push(...g.members);
+    else if (teams.length < maxTeams) {
+      teams.push([...g.members]);
+      fills.push(fill);
+    } else leftover.push(g);
   }
-  const bots = teams.map((t) => (fillBots ? size - t.length : 0));
+  const bots = teams.map((t, i) => (fillBots && fills[i] ? size - t.length : 0));
   if (fillBots) for (let i = teams.length; i < maxTeams; i++) bots.push(size);
   return { teams, leftover, bots };
 }

@@ -22,6 +22,8 @@ export const LOBBY = {
   kick: 'kick',
   privacy: 'privacy',
   mode: 'mode',
+  /** leader: fill empty team places with other players (and bots) or not. */
+  fill: 'fill',
   ready: 'ready',
   play: 'play',
   cancel: 'cancel',
@@ -52,6 +54,8 @@ export interface PartyView {
   code: string;
   privacy: PartyPrivacy;
   mode: 'solo' | 'duos' | 'trios' | 'squads';
+  /** Fill empty team places with other players or bots (false: play short-handed). */
+  fill: boolean;
   members: PartyMemberView[];
   /** 'idle' | 'searching' (matchmaking) | 'playing' (in a match). */
   status: 'idle' | 'searching' | 'playing';

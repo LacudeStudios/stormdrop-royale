@@ -18,7 +18,7 @@ import type { Match, MatchPlayer } from './Match.ts';
 
 
 
-type Goal = 'roam' | 'loot' | 'storm' | 'fight' | 'harvest' | 'heal';
+type Goal = 'roam' | 'loot' | 'storm' | 'fight' | 'harvest' | 'heal' | 'revive' | 'crawl' | 'investigate';
 
 interface Bot {
   id: string;
@@ -49,6 +49,12 @@ interface Bot {
   attacker: string | null;
   nextBuildAt: number;
   yaw: number;
+  /** When it started shooting at its current target (aim settles the longer it tracks). */
+  engagedAt: number;
+  /** Boxed up in walls to heal until this time. */
+  boxUntil: number;
+  /** Crouch this tick (steadier long-range shots). */
+  crouch: boolean;
 }
 
 export class BotDirector {
@@ -82,7 +88,7 @@ export class BotDirector {
       id, seq: 0, skill: 0.35 + this.rng() * 0.65, goal: 'roam', gx: p.state.x, gz: p.state.z, pickupId: -1, skip: new Set(),
       treeIndex: -1, target: null, shootAfter: 0, thinkAt: this.rng() * 0.2, strafe: 1, strafeUntil: 0,
       checkAt: 1, lastX: p.state.x, lastZ: p.state.z, stuck: 0, jump: false, lastHp: 100, hurtAt: -10, attacker: null,
-      nextBuildAt: 0, yaw: this.rng() * Math.PI * 2,
+      nextBuildAt: 0, yaw: this.rng() * Math.PI * 2, engagedAt: 0, boxUntil: 0, crouch: false,
     });
     return p;
   }
@@ -149,11 +155,45 @@ export class BotDirector {
       }
     }
 
+    // 0. Knocked: crawl toward the nearest standing teammate (away from danger).
+    if (p.downed) {
+      const mate = this.nearestMate(p, false);
+      bot.goal = 'crawl';
+      bot.target = null;
+      if (mate) {
+        bot.gx = mate.state.x;
+        bot.gz = mate.state.z;
+      }
+      return;
+    }
+
+    // Boxed up and healing: stay in the box until healed or the box time runs out.
+    if (m.time < bot.boxUntil && this.heal(bot, p, true)) return;
+
     // 1. Enemies.
     const enemy = this.findEnemy(bot, p);
+    // Low and under fire with materials and something to heal with: wall up and heal.
+    if (enemy && p.health + p.shield < 45 && m.time - bot.hurtAt < 2 && p.materials.wood >= BUILD.cost * 4 && this.healSlot(p) >= 0 && this.rng() < 0.4 + bot.skill * 0.5) {
+      this.boxUp(p);
+      bot.boxUntil = m.time + 7;
+      bot.goal = 'heal';
+      return;
+    }
+    // A knocked teammate nearby and no enemy close: go and pick them up.
+    if (!enemy || Math.hypot(enemy.state.x - s.x, enemy.state.z - s.z) > 25) {
+      const down = this.nearestMate(p, true);
+      if (down && Math.hypot(down.state.x - s.x, down.state.z - s.z) < 45) {
+        bot.goal = 'revive';
+        bot.gx = down.state.x;
+        bot.gz = down.state.z;
+        if (Math.hypot(down.state.x - s.x, down.state.y - s.y, down.state.z - s.z) < 2) m.requestInteract(p.id);
+        return;
+      }
+    }
     if (enemy) {
       if (bot.target !== enemy.id) {
         bot.target = enemy.id;
+        bot.engagedAt = 0;
         bot.shootAfter = m.time + 0.45 + (1 - bot.skill) * 0.9;
       }
       if (this.bestWeapon(p, Math.hypot(enemy.state.x - s.x, enemy.state.z - s.z)) >= 0 || Math.hypot(enemy.state.x - s.x, enemy.state.z - s.z) < 6) {
@@ -177,19 +217,41 @@ export class BotDirector {
     }
 
     // 3. Heal when safe and hurt.
-    if (p.health < 60 || p.shield < 50) {
-      const slot = p.slots.findIndex((it) => it && isConsumable(it.id) && (
-        (CONSUMABLES[it.id].shield > 0 && p.shield < 100) || (CONSUMABLES[it.id].heal > 0 && p.health < CONSUMABLES[it.id].healCap)));
-      if (slot >= 0 && m.time - bot.hurtAt > 3) {
-        bot.goal = 'heal';
-        if (p.selected !== slot) m.requestEquip(p.id, slot);
-        else if (p.useUntil === 0) m.requestFire(p.id, this.aimAt(p, s.x, s.y + 1, s.z - 1, 0));
-        return;
-      }
-    }
+    if ((p.health < 60 || p.shield < 50) && m.time - bot.hurtAt > 3 && this.heal(bot, p, false)) return;
     if (bot.goal === 'heal' && p.useUntil > m.time) return;
 
-    // 4. Loot: weapons first, then anything with a free slot.
+    // 3b. Reload anything half-empty while nobody is around.
+    if (!p.reloadUntil && !p.useUntil) {
+      const slot = p.slots.findIndex((it) => it && isWeapon(it.id) && it.mag < WEAPONS[it.id].magazine * 0.6 && p.ammo[WEAPONS[it.id].ammo] > 0);
+      if (slot >= 0) {
+        if (p.selected !== slot) m.requestEquip(p.id, slot);
+        else m.requestReload(p.id);
+      }
+    }
+
+    // 3c. Heard shooting nearby: go and have a look (better armed bots are bolder).
+    const heard = this.heardShots(p);
+    if (heard && p.slots.some((it) => it && isWeapon(it.id)) && (bot.goal !== 'loot' || this.rng() < bot.skill * 0.5)) {
+      bot.goal = 'investigate';
+      bot.gx = heard.state.x;
+      bot.gz = heard.state.z;
+      return;
+    }
+
+    // 4. Chests nearby are worth a detour (better guns, plus materials).
+    const chest = this.findChest(bot, p);
+    if (chest) {
+      bot.goal = 'loot';
+      bot.gx = chest.x;
+      bot.gz = chest.z;
+      if (Math.hypot(chest.x - s.x, chest.z - s.z) < 1.9 && Math.abs(chest.y - s.y) < 2) {
+        m.requestInteract(p.id);
+        bot.skip.add(-1 - chest.id);
+      }
+      return;
+    }
+
+    // 4b. Loot: weapons first, then anything with a free slot.
     const free = p.slots.some((it) => !it);
     const weapons = p.slots.filter((it) => it && isWeapon(it.id)).length;
     if (free) {
@@ -225,8 +287,86 @@ export class BotDirector {
       }
     }
 
-    // 6. Roam somewhere new.
+    // 6. Stay with the team: follow the first teammate if wandering off.
+    const lead = this.teamLead(p);
+    if (lead && lead !== p && Math.hypot(lead.state.x - s.x, lead.state.z - s.z) > 22) {
+      bot.goal = 'roam';
+      bot.gx = lead.state.x + (this.rng() - 0.5) * 8;
+      bot.gz = lead.state.z + (this.rng() - 0.5) * 8;
+      return;
+    }
+
+    // 7. Roam somewhere new.
     if (bot.goal !== 'roam' || Math.hypot(bot.gx - s.x, bot.gz - s.z) < 4) this.roam(bot, p);
+  }
+
+  /** Slot of something that would heal us now, or -1. */
+  private healSlot(p: MatchPlayer): number {
+    return p.slots.findIndex((it) => it && isConsumable(it.id) && (
+      (CONSUMABLES[it.id].shield > 0 && p.shield < 100) || (CONSUMABLES[it.id].heal > 0 && p.health < CONSUMABLES[it.id].healCap)));
+  }
+
+  /** Use a heal if there is one. Returns false if there's nothing to use. */
+  private heal(bot: Bot, p: MatchPlayer, boxed: boolean): boolean {
+    const m = this.match;
+    const slot = this.healSlot(p);
+    if (slot < 0) {
+      if (boxed) bot.boxUntil = 0;
+      return false;
+    }
+    bot.goal = 'heal';
+    if (p.selected !== slot) m.requestEquip(p.id, slot);
+    else if (p.useUntil === 0) m.requestFire(p.id, this.aimAt(p, p.state.x, p.state.y + 1, p.state.z - 1, 0));
+    return true;
+  }
+
+  /** Four walls around us (whatever fits). */
+  private boxUp(p: MatchPlayer): void {
+    const m = this.match;
+    const s = p.state;
+    for (let k = 0; k < 4; k++) {
+      const yaw = k * (Math.PI / 2);
+      const spec = chooseBuildTarget('wall', s, yaw, 0, 0, PLAYER.radius, (x, z) => m.world.terrain.heightAt(x, z),
+        (key) => m.build.pieceInSlot(key) !== undefined);
+      // Bypass the placement cooldown: the server still checks materials, reach and overlap.
+      p.nextPlaceAt = 0;
+      m.requestBuild(p.id, { spec, material: p.materials.stone >= BUILD.cost ? 'stone' : 'wood' });
+    }
+  }
+
+  /** Nearest teammate: standing (downed=false) or knocked (downed=true). */
+  private nearestMate(p: MatchPlayer, downed: boolean): MatchPlayer | null {
+    let best: MatchPlayer | null = null;
+    let bestD = Infinity;
+    for (const o of this.match.players.values()) {
+      if (o === p || !o.alive || o.team !== p.team || o.downed !== downed) continue;
+      const d = Math.hypot(o.state.x - p.state.x, o.state.z - p.state.z);
+      if (d < bestD) { best = o; bestD = d; }
+    }
+    return best;
+  }
+
+  /** The team's lead (first standing member, human players first): others keep near them. */
+  private teamLead(p: MatchPlayer): MatchPlayer | null {
+    let best: MatchPlayer | null = null;
+    for (const o of this.match.players.values()) {
+      if (!o.alive || o.downed || o.team !== p.team) continue;
+      if (!best || (best.isBot && !o.isBot) || (best.isBot === o.isBot && o.num < best.num)) best = o;
+    }
+    return best;
+  }
+
+  /** An enemy who fired in the last moment within earshot (no line of sight needed). */
+  private heardShots(p: MatchPlayer): MatchPlayer | null {
+    const m = this.match;
+    let best: MatchPlayer | null = null;
+    let bestD = 85;
+    for (const o of m.players.values()) {
+      if (!o.alive || o.team === p.team || o.nextFireAt < m.time - 0.4) continue;
+      const d = Math.hypot(o.state.x - p.state.x, o.state.z - p.state.z);
+      if (d < bestD) { best = o; bestD = d; }
+    }
+    return best;
   }
 
   /** Where to go when there's nothing better: a named place or a random spot inside the safe zone. */
@@ -263,12 +403,20 @@ export class BotDirector {
     const s = p.state;
     let best: MatchPlayer | null = null;
     // How far bots notice people (they don't see across the whole island).
-    let bestD = 55;
+    let bestD = 55 + bot.skill * 25;
+    // What teammates are shooting at (focus fire).
+    const focus = new Set<string>();
+    for (const b of this.bots.values()) if (b !== bot && b.target && this.match.players.get(b.id)?.team === p.team) focus.add(b.target);
     for (const o of this.match.players.values()) {
       if (!o.alive || o.team === p.team || o.id === p.id) continue;
       const d = Math.hypot(o.state.x - s.x, o.state.y - s.y, o.state.z - s.z);
-      // Keep the current target a little longer than a new one (no flip-flopping).
-      const dd = o.id === bot.target ? d * 0.7 : d;
+      // Keep the current target a little longer than a new one (no flip-flopping); help
+      // teammates; knocked enemies matter less than ones still shooting back; whoever
+      // just hurt us matters most.
+      let dd = o.id === bot.target ? d * 0.7 : d;
+      if (focus.has(o.id)) dd *= 0.8;
+      if (o.downed) dd *= 1.6;
+      if (o.id === bot.attacker && this.match.time - bot.hurtAt < 3) dd *= 0.6;
       if (dd >= bestD) continue;
       if (!this.canSee(p, o, d)) continue;
       best = o;
@@ -301,6 +449,19 @@ export class BotDirector {
         bestScore = score;
         best = pk;
       }
+    }
+    return best;
+  }
+
+  /** Nearest closed chest worth walking to. */
+  private findChest(bot: Bot, p: MatchPlayer) {
+    const s = p.state;
+    let best = null;
+    let bestD = p.slots.some((it) => it && isWeapon(it.id)) ? 30 : 50;
+    for (const c of this.match.chests.values()) {
+      if (c.open || bot.skip.has(-1 - c.id)) continue;
+      const d = Math.hypot(c.x - s.x, c.z - s.z) + Math.abs(c.y - s.y) * 2;
+      if (d < bestD) { best = c; bestD = d; }
     }
     return best;
   }
@@ -370,14 +531,28 @@ export class BotDirector {
           bot.strafeUntil = m.time + 0.6 + this.rng() * 1.4;
         }
         right = bot.strafe;
+        // Better players hop while fighting up close.
+        if (d < 18 && this.rng() < 0.012 * bot.skill) bot.jump = true;
         const slot = this.bestWeapon(p, d);
         const held = slot >= 0 ? p.slots[slot]!.id as WeaponId : null;
         const ideal = held === 'shotgun' ? 4 : held === 'smg' ? 9 : held === 'sniper' ? 45 : held ? 20 : 1.5;
         fwd = d > ideal + 4 ? 1 : d < ideal - 3 ? -0.7 : 0;
 
+        // Long range: crouch and stand still for steadier shots (good players).
+        bot.crouch = d > 30 && bot.skill > 0.6 && held !== 'shotgun';
+        if (bot.crouch) { right = 0; fwd = 0; }
         if (slot >= 0) {
+          const w = p.slots[slot]!;
           if (p.selected !== slot) m.requestEquip(p.id, slot);
-          else if (m.time >= bot.shootAfter) this.shoot(bot, p, t, d);
+          else if (w.mag <= 0) {
+            // Empty: swap to another loaded gun rather than reload in the open.
+            const other = p.slots.findIndex((it, i) => i !== slot && it && isWeapon(it.id) && it.mag > 0);
+            if (other >= 0) m.requestEquip(p.id, other);
+          } else if (m.time >= bot.shootAfter) {
+            // Rifles tap in bursts at range rather than spraying.
+            const burstOff = held === 'ar' && d > 35 && (m.time % 0.9) > 0.5;
+            if (!burstOff) this.shoot(bot, p, t, d);
+          }
         } else if (d < 2.5) {
           // No gun: pickaxe it out.
           if (p.selected !== -1) m.requestEquip(p.id, -1);
@@ -385,21 +560,27 @@ export class BotDirector {
         }
         this.maybeBuild(bot, p, t);
       }
-    } else if (bot.goal === 'heal' || (bot.goal === 'harvest' && dGoal < 1.9)) {
+    } else if (bot.goal === 'heal' || (bot.goal === 'harvest' && dGoal < 1.9) || (bot.goal === 'revive' && dGoal < 1.6)) {
       fwd = 0;
     } else if (dGoal < 1.2) {
       fwd = 0;
     }
     // Out of the storm fast; otherwise sprint only when far.
-    if (bot.goal !== 'storm' && bot.goal !== 'fight') sprint = dGoal > 15;
+    if (bot.goal !== 'storm' && bot.goal !== 'fight') sprint = dGoal > 15 || bot.goal === 'revive';
+    if (bot.goal !== 'fight') bot.crouch = false;
     bot.yaw = moveYaw;
     this.send(bot, p, fwd, right, moveYaw, sprint, facing);
   }
 
   private shoot(bot: Bot, p: MatchPlayer, t: MatchPlayer, d: number): void {
-    // Aim at the chest with an error that grows with distance and shrinks with skill.
-    const err = (0.022 + (1 - bot.skill) * 0.07) * (1 + d / 50);
-    const ty = t.state.y + (t.state.crouching ? 0.8 : 1.2);
+    // Aim at the chest with an error that grows with distance and shrinks with skill, and
+    // tightens the longer it has been tracking this target (first shots miss more).
+    if (bot.engagedAt === 0 || this.match.time - bot.engagedAt > 6) bot.engagedAt = this.match.time;
+    const settle = Math.max(0.55, 1.5 - (this.match.time - bot.engagedAt) * 0.35);
+    const err = (0.018 + (1 - bot.skill) * 0.06) * (1 + d / 60) * settle * (bot.crouch ? 0.7 : 1);
+    // Sharp players go for the head sometimes.
+    const head = bot.skill > 0.75 && this.rng() < 0.25;
+    const ty = t.state.y + (t.state.crouching ? 0.8 : head ? 1.6 : 1.2);
     const r = this.aimAt(p, t.state.x, ty, t.state.z, err);
     this.match.requestFire(p.id, r, 0);
   }
@@ -434,7 +615,7 @@ export class BotDirector {
   private send(bot: Bot, p: MatchPlayer, forward: number, right: number, yaw: number, sprint: boolean, facing: number): void {
     const jump = bot.jump;
     bot.jump = false;
-    const frame = packInput(++bot.seq, { forward, right, yaw, jump, sprint, crouch: false }, facing);
+    const frame = packInput(++bot.seq, { forward, right, yaw, jump, sprint, crouch: bot.crouch }, facing);
     this.match.queueInputs(p.id, [frame]);
   }
 }

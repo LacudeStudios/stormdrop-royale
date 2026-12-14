@@ -297,6 +297,14 @@ function LobbyTab({ party, list, me, isLeader, search, searching, lobby, data, o
             </button>
           ))}
         </div>
+        {party && party.members.length >= 2 && party.mode !== 'solo' && (
+          <div className="fill-toggle segmented" role="radiogroup" aria-label="Fill">
+            <button role="radio" aria-checked={party.fill} className={party.fill ? 'active' : ''} disabled={!isLeader || busy}
+              onClick={() => lobby?.fill(true)} title={isLeader ? 'Fill empty places with other players' : 'The party leader chooses'}><span>Fill</span></button>
+            <button role="radio" aria-checked={!party.fill} className={!party.fill ? 'active' : ''} disabled={!isLeader || busy}
+              onClick={() => lobby?.fill(false)} title={isLeader ? 'Play with just your party' : 'The party leader chooses'}><span>No fill</span></button>
+          </div>
+        )}
         {tooBig && <div className="notice">Your party is too big for {party?.mode}. {isLeader ? 'Pick a bigger mode.' : 'The leader needs to pick a bigger mode.'}</div>}
 
         {searching || party?.status === 'searching' ? (

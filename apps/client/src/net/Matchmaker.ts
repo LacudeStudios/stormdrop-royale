@@ -30,11 +30,11 @@ export class Matchmaker {
 
   constructor(private readonly onStatus: (s: SearchStatus) => void, private readonly onFound: () => void) {}
 
-  async start(mode: GameMode, party?: { id: string; size: number }): Promise<void> {
+  async start(mode: GameMode, party?: { id: string; size: number; fill?: boolean }): Promise<void> {
     this.onStatus({ state: 'connecting', mode, elapsed: 0, searching: 0 });
     try {
       const room = await new Client(serverUrl()).joinOrCreate(QUEUE_ROOM, {
-        mode, name: playerName(), group: party?.id, groupSize: party?.size, token: token() ?? undefined,
+        mode, name: playerName(), group: party?.id, groupSize: party?.size, fill: party?.fill !== false, token: token() ?? undefined,
       });
       if (this.stopped) {
         void room.leave();

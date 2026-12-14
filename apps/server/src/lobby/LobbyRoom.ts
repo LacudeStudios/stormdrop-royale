@@ -27,6 +27,7 @@ interface Party {
   leader: string;
   privacy: PartyPrivacy;
   mode: Mode;
+  fill: boolean;
   members: Map<string, Member>;
   status: PartyView['status'];
   searches: number;
@@ -77,6 +78,13 @@ export class LobbyRoom extends Room {
       const p = this.leaderParty(c, id);
       if (p && p.status === 'idle' && isMode(m.mode)) {
         p.mode = m.mode;
+        this.publish(p);
+      }
+    });
+    on<{ fill?: boolean }>(LOBBY.fill, (c, id, m) => {
+      const p = this.leaderParty(c, id);
+      if (p && p.status === 'idle') {
+        p.fill = !!m.fill;
         this.publish(p);
       }
     });
@@ -181,7 +189,7 @@ export class LobbyRoom extends Room {
 
   private async newParty(leader: string, client: Client | null): Promise<Party> {
     const p: Party = {
-      id: crypto.randomUUID(), code: this.newCode(), leader, privacy: 'private', mode: 'solo',
+      id: crypto.randomUUID(), code: this.newCode(), leader, privacy: 'private', mode: 'solo', fill: true,
       members: new Map(), status: 'idle', searches: 0,
     };
     p.members.set(leader, { id: leader, ...(await this.memberInfo(leader)), ready: false, client, leftAt: client ? 0 : Date.now() });
@@ -268,7 +276,7 @@ export class LobbyRoom extends Room {
     p.status = 'searching';
     p.searches++;
     const group = `${p.id}:${p.searches}`;
-    for (const m of members) m.client!.send(LOBBY.queue, { mode: p.mode, group, size: members.length });
+    for (const m of members) m.client!.send(LOBBY.queue, { mode: p.mode, group, size: members.length, fill: p.fill });
     this.publish(p);
   }
 
@@ -304,7 +312,7 @@ export class LobbyRoom extends Room {
 
   private view(p: Party): PartyView {
     return {
-      id: p.id, code: p.code, privacy: p.privacy, mode: p.mode, status: p.status,
+      id: p.id, code: p.code, privacy: p.privacy, mode: p.mode, fill: p.fill, status: p.status,
       members: [...p.members.values()].map((m) => ({
         id: m.id, name: m.name, level: m.level, look: m.look,
         ready: m.ready || m.id === p.leader, leader: m.id === p.leader, connected: !!m.client,

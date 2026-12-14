@@ -50,21 +50,21 @@ export function generateLoot(map: GameMap, seed: number): LootSpawn[] {
 
   for (const b of map.buildings) {
     for (let f = 0; f < b.floors; f++) {
-      const spots = rng.int(1, 2);
+      const spots = rng.int(2, 3);
       for (let s = 0; s < spots; s++) {
         for (let attempt = 0; attempt < 8; attempt++) {
           const x = b.x + rng.range(-b.w / 2 + 1.4, b.w / 2 - 1.4);
           const z = b.z + rng.range(-b.d / 2 + 1.4, b.d / 2 - 1.4);
           const y = b.baseY + f * FLOOR_HEIGHT + 0.02;
           if (!free(x, y, z) || !free(x + 0.6, y, z + 0.3)) continue;
-          if (rng.next() < 0.85) place(x, y, z, rollLoot(rng));
+          if (rng.next() < 0.92) place(x, y, z, rollLoot(rng));
           break;
         }
       }
     }
   }
   // Open-ground loot, scattered over land.
-  for (let n = 0, tries = 0; n < 45 && tries < 400; tries++) {
+  for (let n = 0, tries = 0; n < 80 && tries < 700; tries++) {
     const a = rng.next() * Math.PI * 2;
     const d = Math.sqrt(rng.next()) * 360;
     const x = Math.cos(a) * d;
@@ -72,6 +72,59 @@ export function generateLoot(map: GameMap, seed: number): LootSpawn[] {
     const y = map.terrain.heightAt(x, z);
     if (y < WATER_LEVEL + 0.5 || !free(x, y, z) || !free(x + 0.6, y, z + 0.3)) continue;
     place(x, y, z, rollLoot(rng));
+    n++;
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- Chests
+
+export interface ChestSpawn { id: number; x: number; y: number; z: number; yaw: number }
+
+/** Chests hold better guns than the floor: no pistols, more rifles and snipers. */
+const CHEST_WEAPONS: [WeaponId, number][] = [['smg', 24], ['ar', 30], ['shotgun', 28], ['sniper', 12], ['pistol', 6]];
+
+/** What pops out of an opened chest: a weapon with ammo, a heal or shield, and materials. */
+export function rollChest(rng: Rng): LootKind[] {
+  const w = weighted(rng, CHEST_WEAPONS);
+  const ammo = WEAPONS[w].ammo;
+  const c = weighted(rng, CONSUMABLE_WEIGHTS);
+  return [
+    { item: w, count: 1 },
+    { ammo, count: AMMO_BOX[ammo] * 2 },
+    { item: c, count: c === 'bandage' ? 5 : c === 'shield_small' ? 3 : 1 },
+    { material: rng.pick(['wood', 'stone', 'metal'] as const), count: 30 },
+  ];
+}
+
+/**
+ * Chest positions: about two buildings in three get one (often upstairs), plus a few out
+ * in the open. Seeded like the floor loot.
+ */
+export function generateChests(map: GameMap, seed: number): ChestSpawn[] {
+  const rng = new Rng(seed ^ 0xc4e57);
+  const out: ChestSpawn[] = [];
+  const free = (x: number, y: number, z: number) => !map.grid.overlapsAny(aabb(x - 0.6, y + 0.05, z - 0.6, x + 0.6, y + 1.0, z + 0.6));
+  const yawOf = () => rng.int(0, 3) * (Math.PI / 2);
+  for (const b of map.buildings) {
+    if (rng.next() > 0.68) continue;
+    const f = b.floors > 1 && rng.next() < 0.6 ? b.floors - 1 : rng.int(0, b.floors - 1);
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const x = b.x + rng.range(-b.w / 2 + 1.5, b.w / 2 - 1.5);
+      const z = b.z + rng.range(-b.d / 2 + 1.5, b.d / 2 - 1.5);
+      const y = b.baseY + f * FLOOR_HEIGHT + 0.02;
+      if (!free(x, y, z)) continue;
+      out.push({ id: out.length, x, y, z, yaw: yawOf() });
+      break;
+    }
+  }
+  for (let n = 0, tries = 0; n < 18 && tries < 300; tries++) {
+    const a = rng.next() * Math.PI * 2;
+    const d = Math.sqrt(rng.next()) * 340;
+    const x = Math.cos(a) * d, z = Math.sin(a) * d;
+    const y = map.terrain.heightAt(x, z);
+    if (y < WATER_LEVEL + 0.5 || !free(x, y, z)) continue;
+    out.push({ id: out.length, x, y, z, yaw: yawOf() });
     n++;
   }
   return out;

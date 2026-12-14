@@ -38,4 +38,15 @@ describe('matchmaking team plans', () => {
     expect(p.teams).toEqual([]);
     expect(p.leftover[0].id).toBe('big');
   });
+  it('no fill: a party keeps its team to itself (no strangers, no bots)', () => {
+    const duo = { ...g('duo', 2, 1), fill: false };
+    const p = planTeams([duo, g('solo', 1, 2), g('solo2', 1, 3)], 'squads');
+    const mine = p.teams.findIndex((t) => t.includes('duo0'));
+    expect(p.teams[mine]).toEqual(['duo0', 'duo1']);
+    expect(p.bots[mine]).toBe(0);
+    // Others still share a team and get bots.
+    const other = p.teams.findIndex((t) => t.includes('solo0'));
+    expect(p.teams[other]).toContain('solo20');
+    expect(p.bots[other]).toBe(2);
+  });
 });

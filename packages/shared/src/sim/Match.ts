@@ -19,10 +19,24 @@ import {
   AMMO_MAX, AMMO_TYPES, CONSUMABLES, INVENTORY_SLOTS, isConsumable, isWeapon, MAX_HEALTH, MAX_SHIELD,
   PICKUP_RANGE, WEAPONS, type AmmoType, type ItemStack, type LootKind, type WeaponId,
 } from '../combat/items.ts';
-import { generateLoot } from '../combat/loot.ts';
+import { generateChests, generateLoot, rollChest, type ChestSpawn } from '../combat/loot.ts';
 import { insideCircle, Storm, type StormState } from '../combat/storm.ts';
 
 export type MatchPhase = 'warmup' | 'battle' | 'ended';
+
+/** How close you must be to open a chest. */
+export const CHEST_RANGE = 2.2;
+
+/**
+ * Knocked ("down but not out"), team modes only: a player whose health hits zero while a
+ * teammate is still standing goes down instead of out. Downed players crawl, can't fight,
+ * and bleed out; a teammate standing next to them can revive them. When nobody on a team
+ * is left standing, the whole team is out.
+ */
+export const DOWNED = { health: 100, bleedPerSecond: 3, reviveSeconds: 5, reviveRange: 2.2, keepRange: 2.8, revivedHealth: 30 } as const;
+
+/** Movement while downed: a slow crawl, no jumping or sprinting (client and server). */
+export const downedInput = (i: MoveInput): MoveInput => ({ ...i, jump: false, sprint: false, crouch: true });
 
 export interface HistoryEntry { t: number; x: number; y: number; z: number; crouch: boolean }
 
@@ -68,6 +82,13 @@ export interface MatchPlayer {
   readonly history: HistoryEntry[];
   /** Who last damaged them (credited if the storm finishes them). */
   lastAttacker: string | null;
+  /** Knocked down (team modes): alive, crawling, bleeding out. */
+  downed: boolean;
+  knockedBy: string | null;
+  knockCause: Extract<MatchEvent, { type: 'elim' }>['cause'];
+  /** Teammate this player is reviving, and when it completes. */
+  reviving: string | null;
+  reviveEnd: number;
 }
 
 export interface Pickup { id: number; loot: LootKind; x: number; y: number; z: number }
@@ -76,6 +97,9 @@ export type MatchEvent =
   | { type: 'shot'; shooter: string; weapon: WeaponId; from: [number, number, number]; to: [number, number, number][] }
   | { type: 'damage'; target: string; attacker: string | null; amount: number; head: boolean; shieldHit: boolean; x: number; y: number; z: number }
   | { type: 'elim'; victim: string; killer: string | null; cause: WeaponId | 'pickaxe' | 'storm' | 'left'; placement: number }
+  | { type: 'knock'; victim: string; attacker: string | null; cause: WeaponId | 'pickaxe' | 'storm' | 'left' }
+  | { type: 'revive'; target: string; by: string }
+  | { type: 'chest'; id: number; by: string }
   | { type: 'pickup'; added?: Pickup; removed?: number }
   | { type: 'phase'; phase: MatchPhase }
   | { type: 'over'; winnerTeam: number | null };
@@ -136,6 +160,34 @@ export class Match {
     this.warmupEnd = opts.warmupSeconds === null ? null : (opts.warmupSeconds ?? 20);
     this.rng = new Rng(this.seed ^ 0x9e3779b9);
     for (const s of generateLoot(this.map, this.seed)) this.addPickup(s.loot, s.x, s.y, s.z);
+    for (const c of generateChests(this.map, this.seed)) this.chests.set(c.id, { ...c, open: false });
+  }
+
+  /** Loot chests: closed until someone opens one (E), then they spill loot. */
+  readonly chests = new Map<number, ChestSpawn & { open: boolean }>();
+
+  /** The nearest closed chest within reach. */
+  chestNear(p: MatchPlayer): (ChestSpawn & { open: boolean }) | null {
+    let best: (ChestSpawn & { open: boolean }) | null = null;
+    let bestD = CHEST_RANGE;
+    for (const c of this.chests.values()) {
+      if (c.open) continue;
+      const d = Math.hypot(c.x - p.state.x, (c.y - p.state.y) * 0.6, c.z - p.state.z);
+      if (d < bestD) { best = c; bestD = d; }
+    }
+    return best;
+  }
+
+  private openChest(p: MatchPlayer, c: ChestSpawn & { open: boolean }): void {
+    c.open = true;
+    // Spill the loot in front of the chest (toward the player), fanned out.
+    const toP = Math.atan2(p.state.x - c.x, p.state.z - c.z);
+    rollChest(this.rng).forEach((loot, i, all) => {
+      const a = toP + (i - (all.length - 1) / 2) * 0.55;
+      const x = c.x + Math.sin(a) * 1.1, z = c.z + Math.cos(a) * 1.1;
+      this.addPickup(loot, x, c.y, z);
+    });
+    this.events.push({ type: 'chest', id: c.id, by: p.id });
   }
 
   // ------------------------------------------------------------------ players
@@ -154,6 +206,7 @@ export class Match {
       alive: true, health: MAX_HEALTH, shield: 0, slots: new Array(INVENTORY_SLOTS).fill(null),
       selected: -1, ammo: { light: 0, medium: 0, heavy: 0, shells: 0 }, nextFireAt: 0, reloadUntil: 0, useUntil: 0,
       eliminations: 0, damageDealt: 0, placement: 0, history: [], lastAttacker: null, swings: 0,
+      downed: false, knockedBy: null, knockCause: 'storm', reviving: null, reviveEnd: 0,
     };
     // Joining after the drop: you watch (nobody gets into a battle late).
     if (this.phase !== 'warmup') {
@@ -198,8 +251,14 @@ export class Match {
       }
       this.stepPlayer(p, dt);
       this.recordHistory(p);
+      if (p.downed) {
+        p.health -= DOWNED.bleedPerSecond * dt;
+        if (p.health <= 0) this.eliminate(p, p.knockedBy, p.knockCause);
+        continue;
+      }
       this.autoPickup(p);
       this.finishTimers(p);
+      this.updateRevive(p);
     }
     this.build.update(dt);
     for (const e of this.build.drainEvents()) this.buildEvents.push(e);
@@ -221,7 +280,7 @@ export class Match {
     let stepped = false;
     while (p.queue.length && p.tokens >= 1) {
       const f = p.queue.shift()!;
-      const input = unpackInput(f);
+      const input = p.downed ? downedInput(unpackInput(f)) : unpackInput(f);
       stepCharacter(p.state, input, dt, this.world);
       p.ack = f[0];
       p.facing = f[5];
@@ -343,8 +402,64 @@ export class Match {
       // The storm ignores shields.
       p.health -= st.dps;
       this.events.push({ type: 'damage', target: p.id, attacker: null, amount: st.dps, head: false, shieldHit: false, x: p.state.x, y: p.state.y + 1, z: p.state.z });
-      if (p.health <= 0) this.eliminate(p, p.lastAttacker, 'storm');
+      if (p.health <= 0) this.goDown(p, p.lastAttacker, 'storm');
     }
+  }
+
+  /** Health reached zero: knocked if a teammate is still standing, otherwise out. */
+  private goDown(p: MatchPlayer, by: string | null, cause: Extract<MatchEvent, { type: 'elim' }>['cause']): void {
+    if (p.downed) {
+      this.eliminate(p, by ?? p.knockedBy, cause);
+      return;
+    }
+    const mateUp = this.phase === 'battle' && [...this.players.values()].some((o) => o !== p && o.team === p.team && o.alive && !o.downed);
+    if (!mateUp) {
+      this.eliminate(p, by, cause);
+      return;
+    }
+    p.downed = true;
+    p.health = DOWNED.health;
+    p.shield = 0;
+    p.useUntil = p.reloadUntil = 0;
+    p.reviving = null;
+    p.knockedBy = by;
+    p.knockCause = cause;
+    this.events.push({ type: 'knock', victim: p.id, attacker: by, cause });
+    this.wipeIfAllDown(p.team);
+  }
+
+  /** Nobody on the team is standing: everyone downed on it is out. */
+  private wipeIfAllDown(team: number): void {
+    const mates = [...this.players.values()].filter((o) => o.team === team && o.alive);
+    if (!mates.length || mates.some((o) => !o.downed)) return;
+    for (const o of mates) this.eliminate(o, o.knockedBy, o.knockCause);
+  }
+
+  /** Keep a revive going while the reviver stays close; finish it when time's up. */
+  private updateRevive(p: MatchPlayer): void {
+    if (!p.reviving) return;
+    const t = this.players.get(p.reviving);
+    const ok = t && t.alive && t.downed && t.team === p.team &&
+      Math.hypot(t.state.x - p.state.x, t.state.y - p.state.y, t.state.z - p.state.z) <= DOWNED.keepRange;
+    if (!ok) {
+      p.reviving = null;
+      return;
+    }
+    if (this.time >= p.reviveEnd) {
+      p.reviving = null;
+      t.downed = false;
+      t.health = DOWNED.revivedHealth;
+      t.knockedBy = null;
+      this.events.push({ type: 'revive', target: t.id, by: p.id });
+    }
+  }
+
+  /** Who is reviving this downed player, and how far along (0-1); null if nobody. */
+  reviveProgress(id: string): number | null {
+    for (const q of this.players.values()) {
+      if (q.reviving === id) return Math.min(1, 1 - (q.reviveEnd - this.time) / DOWNED.reviveSeconds);
+    }
+    return null;
   }
 
   aliveTeams(): Set<number> {
@@ -369,6 +484,8 @@ export class Match {
   private eliminate(p: MatchPlayer, killerId: string | null, cause: Extract<MatchEvent, { type: 'elim' }>['cause']): void {
     if (!p.alive) return;
     p.alive = false;
+    p.downed = false;
+    p.reviving = null;
     p.health = 0;
     p.shield = 0;
     p.useUntil = p.reloadUntil = 0;
@@ -383,6 +500,7 @@ export class Match {
     if (killer && killer.team !== p.team) killer.eliminations++;
     this.events.push({ type: 'elim', victim: p.id, killer: killer && killer.id !== p.id ? killer.id : null, cause, placement: p.placement });
     this.dropInventory(p);
+    this.wipeIfAllDown(p.team);
     this.checkVictory();
   }
 
@@ -442,7 +560,23 @@ export class Match {
   requestInteract(id: string): string | null {
     const p = this.players.get(id);
     if (!p || !p.alive) return null;
+    if (p.downed) return 'You are knocked';
     const s = p.state;
+    // A downed teammate close by comes before loot: start reviving them.
+    const mate = this.downedMateNear(p);
+    if (mate) {
+      if (p.reviving !== mate.id) {
+        p.reviving = mate.id;
+        p.reviveEnd = this.time + DOWNED.reviveSeconds;
+        p.useUntil = p.reloadUntil = 0;
+      }
+      return null;
+    }
+    const chest = this.chestNear(p);
+    if (chest) {
+      this.openChest(p, chest);
+      return null;
+    }
     let best: Pickup | null = null;
     let bestD = PICKUP_RANGE;
     for (const pk of this.pickups.values()) {
@@ -491,7 +625,7 @@ export class Match {
 
   requestEquip(id: string, slot: number): void {
     const p = this.players.get(id);
-    if (!p || !p.alive || !Number.isInteger(slot) || slot < -1 || slot >= INVENTORY_SLOTS) return;
+    if (!p || !p.alive || p.downed || !Number.isInteger(slot) || slot < -1 || slot >= INVENTORY_SLOTS) return;
     if (slot >= 0 && !p.slots[slot]) return;
     if (p.selected !== slot) {
       p.selected = slot;
@@ -503,7 +637,7 @@ export class Match {
 
   requestReload(id: string): void {
     const p = this.players.get(id);
-    if (!p || !p.alive || p.reloadUntil) return;
+    if (!p || !p.alive || p.downed || p.reloadUntil) return;
     const st = p.slots[p.selected];
     if (!st || !isWeapon(st.id)) return;
     const w = WEAPONS[st.id];
@@ -552,7 +686,8 @@ export class Match {
    */
   requestFire(id: string, aim: AimRay, lagMs = 0): HitReport | null {
     const p = this.players.get(id);
-    if (!p || !p.alive || this.time < p.nextFireAt) return null;
+    if (!p || !p.alive || p.downed || this.time < p.nextFireAt) return null;
+    p.reviving = null;
     const st = p.slots[p.selected];
     if (!st) return null;
     if (isConsumable(st.id)) {
@@ -647,6 +782,8 @@ export class Match {
 
   private applyDamage(q: MatchPlayer, attacker: MatchPlayer | null, amount: number, head: boolean, cause: WeaponId | 'pickaxe', at: [number, number, number]): void {
     if (!q.alive || amount <= 0) return;
+    if (attacker && attacker.team === q.team && attacker !== q) return;
+    q.reviving = null; // getting shot stops you reviving
     const shieldHit = q.shield > 0;
     const toShield = Math.min(q.shield, amount);
     q.shield -= toShield;
@@ -657,7 +794,7 @@ export class Match {
       q.lastAttacker = attacker.id;
     }
     this.events.push({ type: 'damage', target: q.id, attacker: attacker?.id ?? null, amount, head, shieldHit, x: at[0], y: at[1], z: at[2] });
-    if (q.health <= 0) this.eliminate(q, attacker?.id ?? null, cause);
+    if (q.health <= 0) this.goDown(q, attacker?.id ?? null, cause);
   }
 
   // ------------------------------------------------------------------ building & harvesting
@@ -667,6 +804,8 @@ export class Match {
     const p = this.players.get(id);
     if (!p) return 'Not in match';
     if (!p.alive) return 'You are out';
+    if (p.downed) return 'You are knocked';
+    p.reviving = null;
     if (this.time < p.nextPlaceAt) return 'Too fast';
     const s = p.state;
     const result = this.build.place(req.spec, req.material, {
@@ -694,7 +833,8 @@ export class Match {
   /** A pickaxe swing along the player's aim ray: players, structures, then the map. */
   requestSwing(id: string, aim: AimRay): HitReport | null {
     const p = this.players.get(id);
-    if (!p || !p.alive || this.time < p.nextSwingAt) return null;
+    if (!p || !p.alive || p.downed || this.time < p.nextSwingAt) return null;
+    p.reviving = null;
     p.nextSwingAt = this.time + PICKAXE.interval * 0.9;
     p.swings++;
     p.useUntil = 0;
@@ -728,7 +868,7 @@ export class Match {
   devCommand(id: string, cmd: unknown): void {
     const p = this.players.get(id);
     if (!this.dev || !p || !cmd || typeof cmd !== 'object') return;
-    const c = cmd as { op?: string; x?: number; z?: number };
+    const c = cmd as { op?: string; x?: number; z?: number; amount?: number };
     if (c.op === 'fill') for (const m of BUILD_MATERIALS) p.materials[m] = BUILD.maxMaterial;
     if (c.op === 'respawn' || (c.op === 'teleport' && Number.isFinite(c.x) && Number.isFinite(c.z))) {
       const sp = findSafeSpot(c.op === 'respawn' ? this.map.spawn.x : c.x!, c.op === 'respawn' ? this.map.spawn.z : c.z!, this.world);
@@ -746,10 +886,24 @@ export class Match {
       p.selected = 0;
     }
     if (c.op === 'start') this.startBattle();
+    // Test helper: take damage (to try being knocked).
+    if (c.op === 'hurt') this.applyDamage(p, null, Number(c.amount) || 50, false, 'ar', [p.state.x, p.state.y + 1, p.state.z]);
     // Test helper: knock out every other team (each credited to the caller), ending the match.
     if (c.op === 'win' && this.phase === 'battle') {
       for (const q of [...this.players.values()]) if (q.alive && q.team !== p.team) this.eliminate(q, p.id, 'ar');
     }
+  }
+
+  /** The nearest knocked teammate within reviving range. */
+  downedMateNear(p: MatchPlayer): MatchPlayer | null {
+    let best: MatchPlayer | null = null;
+    let bestD: number = DOWNED.reviveRange;
+    for (const o of this.players.values()) {
+      if (o === p || !o.alive || !o.downed || o.team !== p.team) continue;
+      const d = Math.hypot(o.state.x - p.state.x, o.state.y - p.state.y, o.state.z - p.state.z);
+      if (d < bestD) { best = o; bestD = d; }
+    }
+    return best;
   }
 
   bodies(): AABB[] {

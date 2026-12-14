@@ -45,7 +45,7 @@ export function MatchHud({ m, onLeave }: { m: MatchHudData; onLeave: () => void 
         <div className="elim-banner" key={m.elimBanner.at}><small>Eliminated</small><strong>{m.elimBanner.name}</strong></div>
       )}
       {c.prompt && m.phase !== 'ended' && c.alive && (
-        <div className="pickup-prompt"><kbd>E</kbd>Pick up <b style={c.promptColor ? { color: c.promptColor } : undefined}>{c.prompt}</b></div>
+        <div className="pickup-prompt"><kbd>E</kbd>{c.promptVerb} <b style={c.promptColor ? { color: c.promptColor } : undefined}>{c.prompt}</b></div>
       )}
       {(c.reloading > 0 || c.using > 0) && (
         <div className="action-bar">
@@ -54,11 +54,29 @@ export function MatchHud({ m, onLeave }: { m: MatchHudData; onLeave: () => void 
         </div>
       )}
 
+      {/* Knocked: bleeding out, maybe being revived */}
+      {m.downed && m.phase !== 'ended' && (
+        <div className="downed-panel">
+          <b>{m.downed.revive > 0 ? 'Being revived' : 'Knocked!'}</b>
+          <small>{m.downed.revive > 0 ? 'Stay close to your teammate' : 'Crawl to cover. A teammate can revive you.'}</small>
+          <div className="downed-bar"><div style={{ width: `${m.downed.revive > 0 ? m.downed.revive : m.downed.health}%` }} className={m.downed.revive > 0 ? 'reviving' : ''} /></div>
+        </div>
+      )}
+      {m.revivePrompt && m.phase !== 'ended' && (
+        <div className="pickup-prompt revive-prompt">
+          {m.revivePrompt.revive > 0
+            ? <>Reviving <b>{m.revivePrompt.name}</b> <span className="revive-pct">{m.revivePrompt.revive}%</span></>
+            : <><kbd>E</kbd>Revive <b>{m.revivePrompt.name}</b></>}
+        </div>
+      )}
+
       {/* Kill feed */}
       <div className="kill-feed">
         {m.feed.map((f) => (
           <div key={f.at + f.victimId} className={`feed-row ${f.mine ? 'mine' : ''}`}>
-            {f.killer && f.cause !== 'storm' ? <><b>{f.killer}</b> eliminated <b>{f.victim}</b></>
+            {f.revive ? <><b>{f.killer}</b> revived <b>{f.victim}</b></>
+              : f.knock ? (f.killer && f.cause !== 'storm' ? <><b>{f.killer}</b> knocked <b>{f.victim}</b></> : f.cause === 'storm' ? <><b>{f.victim}</b> was knocked by the storm</> : <><b>{f.victim}</b> was knocked</>)
+              : f.killer && f.cause !== 'storm' ? <><b>{f.killer}</b> eliminated <b>{f.victim}</b></>
               : f.cause === 'storm' ? <><b>{f.victim}</b> was lost in the storm</>
               : f.cause === 'fall' ? <><b>{f.victim}</b> fell to their death</>
               : <><b>{f.victim}</b> left the match</>}

@@ -34,7 +34,7 @@ export class QueueRoom extends Room {
   mode: Mode = 'solo';
   private readonly members = new Map<string, Member>();
   /** Group id -> expected size and when its first member arrived. */
-  private readonly groups = new Map<string, { expected: number; since: number }>();
+  private readonly groups = new Map<string, { expected: number; since: number; fill: boolean }>();
   private forming = false;
   private matchOptions: Record<string, unknown> = {};
 
@@ -59,11 +59,11 @@ export class QueueRoom extends Room {
     return { accountId };
   }
 
-  async onJoin(client: Client, options: { name?: unknown; group?: unknown; groupSize?: unknown } = {}): Promise<void> {
+  async onJoin(client: Client, options: { name?: unknown; group?: unknown; groupSize?: unknown; fill?: unknown } = {}): Promise<void> {
     const groupId = typeof options.group === 'string' && options.group ? `g:${options.group.slice(0, 40)}` : `p:${client.sessionId}`;
     const expected = groupId.startsWith('p:') ? 1 : Number(options.groupSize ?? 1);
     const g = this.groups.get(groupId);
-    if (!g) this.groups.set(groupId, { expected, since: Date.now() });
+    if (!g) this.groups.set(groupId, { expected, since: Date.now(), fill: options.fill !== false });
     const accountId0 = (client.auth as { accountId?: string | null } | undefined)?.accountId ?? null;
     // Signed-in players play under their username.
     const profileName = accountId0 && this.accounts ? (await this.accounts.profile(accountId0).catch(() => null))?.username : undefined;
@@ -113,7 +113,7 @@ export class QueueRoom extends Room {
     const ready: QueuedGroup<Member>[] = [];
     for (const [id, g] of this.groups) {
       const members = this.groupMembers(id);
-      if (members.length && members.length >= g.expected) ready.push({ id, members, since: g.since });
+      if (members.length && members.length >= g.expected) ready.push({ id, members, since: g.since, fill: g.fill });
     }
     if (ready.length) {
       const players = ready.reduce((n, g) => n + g.members.length, 0);

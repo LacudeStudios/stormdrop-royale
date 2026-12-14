@@ -28,6 +28,9 @@ export const PlayerState = schema({
   /** Emote clip and a counter (mod 256): a change means start that emote. */
   emote: t.string().default('dance'),
   emotes: t.uint8().default(0),
+  /** Knocked down (team modes), and how far a teammate's revive has got (0-100). */
+  downed: t.boolean().default(false),
+  revive: t.uint8().default(0),
 }, 'PlayerState');
 export type PlayerState = SchemaType<typeof PlayerState>;
 
@@ -56,6 +59,15 @@ export const PickupState = schema({
 }, 'PickupState');
 export type PickupState = SchemaType<typeof PickupState>;
 
+export const ChestState = schema({
+  x: t.float32(),
+  y: t.float32(),
+  z: t.float32(),
+  yaw: t.float32(),
+  open: t.boolean().default(false),
+}, 'ChestState');
+export type ChestState = SchemaType<typeof ChestState>;
+
 export const StormStateSchema = schema({
   cx: t.float32(), cz: t.float32(), r: t.float32(),
   nx: t.float32(), nz: t.float32(), nr: t.float32(),
@@ -76,6 +88,7 @@ export const IslandState = schema({
   alive: t.uint8(),
   storm: t.ref(StormStateSchema),
   pickups: t.map(PickupState),
+  chests: t.map(ChestState),
   players: t.map(PlayerState),
   pieces: t.map(PieceState),
   /** Map parts (trees, rocks, walls of houses...) that have been harvested away. */

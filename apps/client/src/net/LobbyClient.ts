@@ -40,7 +40,7 @@ export class LobbyClient {
       room.onMessage(LOBBY.party, (p: PartyView) => this.on.party(p));
       room.onMessage(LOBBY.list, (l: PartySummary[]) => this.on.list(l));
       room.onMessage(LOBBY.notice, (n: { text: string }) => this.on.notice(n.text));
-      room.onMessage(LOBBY.queue, (q: { mode: GameMode; group: string; size: number }) => this.search(q));
+      room.onMessage(LOBBY.queue, (q: { mode: GameMode; group: string; size: number; fill?: boolean }) => this.search(q));
       room.onMessage(LOBBY.stopQueue, () => this.stopSearch());
       room.onLeave(() => {
         this.room = null;
@@ -71,6 +71,7 @@ export class LobbyClient {
   kick(id: string): void { this.send(LOBBY.kick, { id }); }
   privacy(p: PartyPrivacy): void { this.send(LOBBY.privacy, { privacy: p }); }
   mode(m: GameMode): void { this.send(LOBBY.mode, { mode: m }); }
+  fill(on: boolean): void { this.send(LOBBY.fill, { fill: on }); }
   ready(r: boolean): void { this.send(LOBBY.ready, { ready: r }); }
   play(): void { this.send(LOBBY.play); }
   cancel(): void { this.send(LOBBY.cancel); }
@@ -78,7 +79,7 @@ export class LobbyClient {
   refresh(): void { this.send(LOBBY.refresh); }
 
   /** The server said: search now, together. */
-  private search(q: { mode: GameMode; group: string; size: number }): void {
+  private search(q: { mode: GameMode; group: string; size: number; fill?: boolean }): void {
     this.mm?.cancel();
     const mm = new Matchmaker((s) => {
       this.on.search(s);
@@ -89,7 +90,7 @@ export class LobbyClient {
       setTimeout(() => location.reload(), 300);
     });
     this.mm = mm;
-    void mm.start(q.mode, { id: q.group, size: q.size });
+    void mm.start(q.mode, { id: q.group, size: q.size, fill: q.fill !== false });
   }
 
   private stopSearch(): void {

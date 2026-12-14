@@ -26,6 +26,8 @@ export interface CombatHud {
   prompt: string | null;
   /** Rarity colour of the item in the prompt. */
   promptColor: string | null;
+  /** What E does: 'Pick up' or 'Open'. */
+  promptVerb: string;
   elims: number;
   placement: number;
   ads: boolean;
@@ -48,6 +50,7 @@ export class CombatController {
   private lastSentEquip = -1;
   private prompt: string | null = null;
   private promptColor: string | null = null;
+  private promptVerb = 'Pick up';
   /** Called when this player fires (drives the character's recoil animation). */
   onFire: (id: WeaponId) => void = () => {};
   /** Small upward camera kick from recoil (radians), eased out. */
@@ -141,6 +144,12 @@ export class CombatController {
     }
     this.prompt = best;
     this.promptColor = bestCol;
+    this.promptVerb = 'Pick up';
+    if (this.pickups.chestNear(player.x, player.y, player.z)) {
+      this.prompt = 'Chest';
+      this.promptColor = '#ffc93a';
+      this.promptVerb = 'Open';
+    }
   }
 
   private fire(id: WeaponId, camPos: THREE.Vector3, camDir: THREE.Vector3, muzzle: THREE.Vector3): void {
@@ -184,6 +193,7 @@ export class CombatController {
       using: s?.use ?? 0,
       prompt: this.prompt,
       promptColor: this.promptColor,
+      promptVerb: this.promptVerb,
       elims: s?.elims ?? 0,
       placement: s?.place ?? 0,
       ads: this.ads,

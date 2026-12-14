@@ -1,3 +1,4 @@
+import { DOWNED, downedInput } from '@stormdrop/shared';
 import { renderPortraits } from './Portraits.ts';
 import type { Cosmetic } from '@stormdrop/shared';
 import * as THREE from 'three';
@@ -63,6 +64,10 @@ export interface MatchHud {
   rewards: RewardsMessage | null;
   me: string;
   myTeam: number;
+  /** Knocked (team modes): bleed-out health and a teammate's revive progress 0-100. */
+  downed: { health: number; revive: number } | null;
+  /** A knocked teammate in reach: press E to revive (progress 0-100 once started). */
+  revivePrompt: { name: string; revive: number } | null;
 }
 
 export interface GameOptions {
@@ -126,6 +131,7 @@ export class Game {
   private result: MatchResultMessage | null = null;
   private rewards: RewardsMessage | null = null;
   private selfEmotes = -1;
+  private selfDown = { downed: false, revive: 0, health: 0 };
   /** The lobby lineup: party members standing on the island, camera in front. */
   private showcase: { models: CharacterModel[]; looks: string; centre: THREE.Vector3; yaw: number } | null = null;
   private spectateId: string | null = null;
@@ -279,8 +285,9 @@ export class Game {
         const mine = f.killerId === net.id || f.victimId === net.id;
         this.feed.push({ ...f, at: performance.now(), mine });
         if (this.feed.length > 6) this.feed.shift();
-        if (f.killerId === net.id && f.victimId !== net.id) this.elimBanner = { name: f.victim, at: performance.now() };
-        if (f.victimId === net.id) this.spectateId = f.killerId;
+        if (f.revive) return;
+        if (f.killerId === net.id && f.victimId !== net.id) this.elimBanner = { name: (f.knock ? 'Knocked ' : '') + f.victim, at: performance.now() };
+        if (f.victimId === net.id && !f.knock) this.spectateId = f.killerId;
       };
       // Free the mouse so the results screen can be clicked.
       net.onRewards = (r) => {
@@ -322,6 +329,7 @@ export class Game {
       else this.character.emote('dance');
     }
     if (this.net) {
+      this.selfDown = this.net.selfDowned();
       const e = this.net.selfEmote();
       if (e && e.emotes !== this.selfEmotes) {
         if (this.selfEmotes !== -1) this.character.emote(e.emote);
@@ -346,7 +354,7 @@ export class Game {
     while (this.accumulator >= SIM_DT && steps < 8) {
       this.prev = { ...this.state };
       const axis = this.input.axis();
-      const input: MoveInput = {
+      let input: MoveInput = {
         forward: axis.forward,
         right: axis.right,
         yaw: this.cam.yaw,
@@ -354,6 +362,8 @@ export class Game {
         sprint: this.input.sprint,
         crouch: this.input.crouchToggled,
       };
+      // Knocked: crawl only (the server applies the same rule).
+      if (this.selfDown.downed) input = downedInput(input);
       if (this.net) {
         // Predict locally, send the same input to the server, keep it until acknowledged.
         const seq = ++this.seq;
@@ -591,7 +601,22 @@ export class Game {
       rewards: this.rewards,
       me: this.net.id,
       myTeam: this.remotes?.myTeam ?? -1,
+      downed: this.selfDown.downed ? { health: this.selfDown.health, revive: this.selfDown.revive } : null,
+      revivePrompt: this.revivePrompt(),
     };
+  }
+
+  /** Knocked teammate close enough to revive (same range as the server). */
+  private revivePrompt(): { name: string; revive: number } | null {
+    if (!this.net || this.selfDown.downed || !this.combat?.self?.alive) return null;
+    const team = this.remotes?.myTeam ?? -1;
+    let best: { name: string; revive: number } | null = null;
+    let bestD: number = DOWNED.reviveRange;
+    for (const m of this.net.downedMates(team)) {
+      const d = Math.hypot(m.x - this.state.x, m.y - this.state.y, m.z - this.state.z);
+      if (d < bestD) { bestD = d; best = { name: m.name, revive: m.revive }; }
+    }
+    return best;
   }
 
   /** Teleport (debug/testing helper). */

@@ -16,7 +16,7 @@ export interface Snapshot { t: number; players: Map<string, RemoteSnapshot> }
 
 export interface DamageMessage { kind: 'damage'; target: string; attacker: string | null; amount: number; head: boolean; shield: boolean; at: [number, number, number] }
 export interface ShotMessage { p: number; s?: string; w: WeaponId; f: number[]; t: number[][] }
-export interface FeedMessage { victim: string; killer: string | null; cause: string; victimId: string; killerId: string | null; placement: number }
+export interface FeedMessage { victim: string; killer: string | null; cause: string; victimId: string; killerId: string | null; placement: number; knock?: boolean; revive?: boolean }
 /** What the server saved to your account for this match. */
 export interface RewardsMessage {
   xp: number;
@@ -219,6 +219,21 @@ export class NetSession {
   }
 
   /** Our own emote counter and clip, as the server set them. */
+  /** Our own knocked state (team modes) and revive progress 0-100. */
+  selfDowned(): { downed: boolean; revive: number; health: number } {
+    const p = this.room.state.players?.get(this.room.sessionId) as { downed: boolean; revive: number; health: number } | undefined;
+    return { downed: !!p?.downed, revive: p?.revive ?? 0, health: p?.health ?? 0 };
+  }
+
+  /** Knocked teammates (for the revive prompt). */
+  downedMates(team: number): { id: string; name: string; x: number; y: number; z: number; revive: number }[] {
+    const out: { id: string; name: string; x: number; y: number; z: number; revive: number }[] = [];
+    this.room.state.players?.forEach((p: { downed: boolean; team: number; name: string; x: number; y: number; z: number; revive: number; alive: boolean }, id: string) => {
+      if (id !== this.room.sessionId && p.alive && p.downed && p.team === team) out.push({ id, name: p.name, x: p.x, y: p.y, z: p.z, revive: p.revive });
+    });
+    return out;
+  }
+
   selfEmote(): { emote: string; emotes: number } | null {
     const p = this.room.state.players?.get(this.room.sessionId) as { emote: string; emotes: number } | undefined;
     return p ? { emote: p.emote, emotes: p.emotes } : null;

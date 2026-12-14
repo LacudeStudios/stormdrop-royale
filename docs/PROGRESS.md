@@ -302,11 +302,31 @@ Same island layout; all art rebuilt in Blender with scripts in `tools/blender/`.
 ### Known issues and limitations (Stages 6 and 7)
 - Parties live in the server's memory: restarting the server breaks them up (accounts and progress are in the database and are kept).
 - The lobby runs on one server process; several processes would need shared party storage (e.g. Redis).
-- Shop and pass items show as coloured icons, not pictures of the actual items.
+- ~~Shop and pass items show as coloured icons~~ (fixed: pictures are rendered from the game's own models).
 - The emote key (B) wasn't tested in a live match in the browser (the clips themselves were); the camera doesn't swing round to show your emote.
 - XP for eliminations isn't capped, so the dev `win` helper gives huge XP (it is off in production).
 - Shop "rotation" uses UTC days.
 - Character files are still uncompressed (about 4–5 MB each): compressing them with `gltfpack` was blocked by a permission check.
 - Two tabs on the same address share one account (they share the browser's storage); use separate browsers or addresses to test parties on one PC.
+
+## Post-launch updates (December 2026)
+
+**Added**
+- **Loot rarity:** every floor item has a rarity (pistol common → sniper legendary) shown by a coloured light beam, floor ring, faint glow on the item and a coloured "Pick up" prompt.
+- **Item Shop pictures and more items:** skins, emotes and pickaxe wraps are drawn from the real character and pickaxe models (a throwaway WebGL context in `game/Portraits.ts`). 8 more skins and 4 more wraps; 8 items a day. Pickaxe wraps now actually colour the pickaxe in matches.
+- **Secret code:** Settings → Redeem a code. The server stores only a SHA-256 fingerprint of each code (the repo is public), each account can use a code once (database primary key), and the endpoint shares the sign-in rate limit.
+- **Fill / No fill:** in a party of 2+ in Duos/Trios/Squads the leader chooses. No fill keeps the team to itself (no strangers, no bot teammates).
+- **Knocked and revive (team modes):** at 0 health with a teammate still standing you're knocked: crawl only, 100 bleed-out HP at 3/s, no shooting/building/looting. A teammate presses E next to you to revive (5 s, must stay within 2.8 m, getting shot or firing cancels it), you come back with 30 HP. If nobody on the team is standing, the whole team is out. Kill feed shows knocks and revives.
+- **Chests:** about 2 in 3 buildings plus ~18 outdoors (golden glow). E opens one for everyone: a better-than-floor weapon with double ammo, a heal or shield and 30 materials. Floor loot increased (2–3 spots per storey, 80 outdoor spots).
+- **Smarter bots:** revive teammates, crawl to teammates when knocked, wall themselves in to heal when low, reload when safe, swap guns instead of reloading under fire, focus the team's target, follow their team, go to gunfire they hear, open chests, crouch for long shots, tap-fire rifles at range, hop in close fights, and aim tighter the longer they track someone.
+
+**How it was tested**
+- Automated: 78 tests pass (new: knock, revive, bleed-out credit, team wipe, solo still eliminated, chest opening, no-fill team planning, secret code once-only and concurrent redemption with a test-only code).
+- A bot-only squads match ran to the end: 6.5 minutes, 44 knocks, 9 revives, 15 of 47 chests opened.
+- In the browser: shop pictures; code redeemed (+10,000 Bolts) and refused the second time; loot beams in rarity colours; a duos match where I was knocked (dev-only `hurt` helper), crawled, and my bot teammate revived me to 30 HP; a chest drawn with its glow.
+
+**Not yet tested / limits**
+- Opening a chest and the revive prompt (E next to a knocked teammate) by a real person with a mouse; the Fill toggle with two real players (the team plan is unit-tested).
+- Knocked players use the crouch animation (no separate crawl animation yet).
 
 ## Stage 8: Online launch ⬜

@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import type { Room } from '@colyseus/sdk';
-import { ITEM_RARITY, RARITY_COLORS, type ItemId } from '@stormdrop/shared';
+import { CHEST_RANGE, ITEM_RARITY, RARITY_COLORS, type ItemId } from '@stormdrop/shared';
+
+interface ChestInfo { x: number; y: number; z: number; yaw: number; open: boolean }
+interface ShownChest { info: ChestInfo; obj: THREE.Group; lid: THREE.Object3D; glow: THREE.Object3D[] }
 
 export interface PickupInfo { id: string; kind: string; what: string; count: number; x: number; y: number; z: number }
 
@@ -38,12 +41,92 @@ export class PickupView {
   /** Item meshes get a faint glow in their rarity colour (one material copy per colour and source). */
   private readonly glowMats = new Map<string, THREE.Material>();
   private t = 0;
+  private readonly chests = new Map<string, ShownChest>();
+  private readonly chestMats = {
+    wood: new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.75 }),
+    trim: new THREE.MeshStandardMaterial({ color: 0xffc93a, roughness: 0.35, metalness: 0.8, emissive: 0xffa800, emissiveIntensity: 0.35 }),
+    inside: new THREE.MeshBasicMaterial({ color: 0xffe9a0 }),
+    glow: new THREE.MeshBasicMaterial({ color: 0xffc93a, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
+    beam: new THREE.MeshBasicMaterial({ color: 0xffc93a, vertexColors: true, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false }),
+  };
 
   constructor(private readonly items: Map<string, THREE.Object3D>) {
     this.group.name = 'pickups';
   }
 
+  /** Closed chest within opening range (same rule as the server). */
+  chestNear(x: number, y: number, z: number): ChestInfo | null {
+    let best: ChestInfo | null = null;
+    let bestD = CHEST_RANGE;
+    for (const c of this.chests.values()) {
+      if (c.info.open) continue;
+      const d = Math.hypot(c.info.x - x, (c.info.y - y) * 0.6, c.info.z - z);
+      if (d < bestD) { best = c.info; bestD = d; }
+    }
+    return best;
+  }
+
+  private syncChests(room: Room): void {
+    room.state?.chests?.forEach((c: ChestInfo, id: string) => {
+      let sc = this.chests.get(id);
+      if (!sc) {
+        sc = this.makeChest({ x: c.x, y: c.y, z: c.z, yaw: c.yaw, open: c.open });
+        this.chests.set(id, sc);
+        this.group.add(sc.obj);
+      }
+      if (c.open && !sc.info.open) {
+        sc.info.open = true;
+        sc.lid.rotation.x = -1.9;
+        for (const g of sc.glow) g.visible = false;
+      }
+    });
+  }
+
+  /** A wooden chest with gold trim and a soft golden glow (glow goes off once opened). */
+  private makeChest(info: ChestInfo): ShownChest {
+    const m = this.chestMats;
+    const g = new THREE.Group();
+    const W = 0.95, D = 0.6, H = 0.5;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), m.wood);
+    body.position.y = H / 2;
+    body.castShadow = body.receiveShadow = true;
+    g.add(body);
+    for (const sx of [-1, 1]) {
+      const band = new THREE.Mesh(new THREE.BoxGeometry(0.08, H + 0.02, D + 0.02), m.trim);
+      band.position.set(sx * (W / 2 - 0.12), H / 2, 0);
+      g.add(band);
+    }
+    const inner = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.06, D - 0.06).rotateX(-Math.PI / 2), m.inside);
+    inner.position.y = H - 0.02;
+    g.add(inner);
+    // Lid hinged at the back edge.
+    const lid = new THREE.Group();
+    lid.position.set(0, H, -D / 2);
+    const lidMesh = new THREE.Mesh(new THREE.CylinderGeometry(D / 2, D / 2, W, 12, 1, false, 0, Math.PI).rotateZ(Math.PI / 2), m.wood);
+    lidMesh.position.set(0, 0, D / 2);
+    lidMesh.castShadow = true;
+    lid.add(lidMesh);
+    const lock = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.05), m.trim);
+    lock.position.set(0, 0.02, D + 0.01);
+    lid.add(lock);
+    g.add(lid);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.85, 32).rotateX(-Math.PI / 2), m.glow);
+    ring.position.y = 0.03;
+    g.add(ring);
+    const beam = new THREE.Mesh(this.beamGeo, m.beam);
+    beam.scale.set(1.3, 0.8, 1.3);
+    g.add(beam);
+    g.position.set(info.x, info.y, info.z);
+    g.rotation.y = info.yaw;
+    if (info.open) {
+      lid.rotation.x = -1.9;
+      ring.visible = beam.visible = false;
+    }
+    return { info, obj: g, lid, glow: [ring, beam] };
+  }
+
   sync(room: Room): void {
+    this.syncChests(room);
     const map = room.state?.pickups;
     if (!map) return;
     const seen = new Set<string>();
@@ -137,6 +220,11 @@ export class PickupView {
 
   update(dt: number, viewer: THREE.Vector3): void {
     this.t += dt;
+    for (const c of this.chests.values()) {
+      const d = Math.abs(c.info.x - viewer.x) + Math.abs(c.info.z - viewer.z);
+      c.obj.visible = d < 130;
+      if (!c.info.open && c.obj.visible) c.glow[0].scale.setScalar(1 + Math.sin(this.t * 3) * 0.06);
+    }
     for (const s of this.shown.values()) {
       const d = Math.abs(s.info.x - viewer.x) + Math.abs(s.info.z - viewer.z);
       const visible = d < 110;
@@ -168,5 +256,6 @@ export class PickupView {
     for (const m of this.ringMats.values()) m.dispose();
     for (const m of this.beamMats.values()) m.dispose();
     for (const m of this.glowMats.values()) m.dispose();
+    for (const m of Object.values(this.chestMats)) m.dispose();
   }
 }

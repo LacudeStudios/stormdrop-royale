@@ -5,7 +5,7 @@ import {
   type MatchEvent, type MatchPlayer, type SelfUpdate,
 } from '@stormdrop/shared';
 import type { Accounts } from '../accounts/Accounts.ts';
-import { IslandState, PickupState, PieceState, PlayerState, StormStateSchema } from './state.ts';
+import { IslandState, ChestState, PickupState, PieceState, PlayerState, StormStateSchema } from './state.ts';
 
 export interface IslandOptions {
   dev?: boolean;
@@ -82,6 +82,7 @@ export class IslandRoom extends Room<{ state: IslandState }> {
       });
     }
     for (const pk of this.match.pickups.values()) this.addPickupState(pk.id);
+    for (const c of this.match.chests.values()) this.state.chests.set(String(c.id), new ChestState({ x: c.x, y: c.y, z: c.z, yaw: c.yaw, open: c.open }));
 
     const on = (type: string, fn: (client: Client, raw: unknown) => void) => this.onMessage(type, fn);
     on(MSG.input, (client, raw) => {
@@ -240,6 +241,8 @@ export class IslandRoom extends Room<{ state: IslandState }> {
       ps.shield = Math.max(0, Math.ceil(p.shield));
       ps.held = p.selected >= 0 ? (p.slots[p.selected]?.id ?? 'pickaxe') : 'pickaxe';
       ps.swings = p.swings & 255;
+      ps.downed = p.downed;
+      ps.revive = p.downed ? Math.round((this.match.reviveProgress(p.id) ?? 0) * 100) : 0;
     }
   }
 
@@ -320,6 +323,23 @@ export class IslandRoom extends Room<{ state: IslandState }> {
         const killer = e.killer ? this.match.players.get(e.killer) : undefined;
         this.diedAt.set(e.victim, this.match.time);
         this.broadcast(MSG.feed, { victim: victim?.name ?? '?', killer: killer?.name ?? null, cause: e.cause, victimId: e.victim, killerId: e.killer, placement: e.placement });
+        break;
+      }
+      case 'knock': {
+        const victim = this.match.players.get(e.victim);
+        const by = e.attacker ? this.match.players.get(e.attacker) : undefined;
+        this.broadcast(MSG.feed, { victim: victim?.name ?? '?', killer: by?.name ?? null, cause: e.cause, victimId: e.victim, killerId: e.attacker, placement: 0, knock: true });
+        break;
+      }
+      case 'chest': {
+        const cs = this.state.chests.get(String(e.id));
+        if (cs) cs.open = true;
+        break;
+      }
+      case 'revive': {
+        const t = this.match.players.get(e.target);
+        const by = this.match.players.get(e.by);
+        this.broadcast(MSG.feed, { victim: t?.name ?? '?', killer: by?.name ?? null, cause: 'revive', victimId: e.target, killerId: e.by, placement: 0, revive: true });
         break;
       }
       case 'phase':
