@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { boundsOf, centreOf, pieceColliders } from '@stormdrop/shared';
+import { sound } from '../audio/Sound.ts';
 import { BUILD, type BuildEvent, type BuildMaterial, type Piece, type PieceSpec, type PieceType } from '@stormdrop/shared';
 import type { GameAssets } from '../assets.ts';
 import type { QualitySettings } from '../quality.ts';
@@ -113,8 +115,14 @@ export class StructureView {
 
   apply(events: BuildEvent[]): void {
     for (const e of events) {
-      if (e.type === 'placed') this.add(e.piece);
-      else if (e.type === 'removed') this.remove(e.id);
+      if (e.type === 'placed') {
+        this.add(e.piece);
+        sound.build(centreOf(boundsOf(pieceColliders(e.piece.spec))));
+      } else if (e.type === 'removed') {
+        const pm = this.meshes.get(e.id);
+        if (pm) sound.breakPiece(centreOf(boundsOf(pieceColliders(pm.piece.spec))));
+        this.remove(e.id);
+      }
       else {
         const pm = this.meshes.get(e.id);
         if (pm) pm.shake = 0.18;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sound } from '../audio/Sound.ts';
 import {
   CONSUMABLES, INTERP_DELAY_MS, isWeapon, ITEM_NAME, PICKUP_RANGE, WEAPONS,
   type CharacterState, type ItemId, type SelfUpdate, type WeaponId, ITEM_RARITY, RARITY_COLORS,
@@ -69,7 +70,16 @@ export class CombatController {
   }
 
   onSelf(m: SelfUpdate): void {
+    const prev = this.self;
     this.self = m;
+    if (prev && m.alive) {
+      // Something new in the bag (count of everything carried went up): a pickup.
+      const total = (u: SelfUpdate) => u.inv.reduce((n, st) => n + (st ? st[1] : 0), 0) + u.ammo.reduce((a, b) => a + b, 0) + u.mat.reduce((a, b) => a + b, 0);
+      const gainedItem = m.inv.some((st, i) => st && (!prev.inv[i] || prev.inv[i]![0] !== st[0]));
+      if (gainedItem || (total(m) > total(prev) && m.ammo.some((a, i) => a > prev.ammo[i]))) sound.pickup();
+      if (m.reload > 0 && !(prev.reload > 0)) sound.reload();
+      if (m.use > 0 && !(prev.use > 0)) sound.heal();
+    }
     // The server may have changed the selection (item used up, picked up into an empty hand).
     if (m.sel !== this.lastSentEquip && this.builder.hand !== 'build') {
       this.selected = m.sel;

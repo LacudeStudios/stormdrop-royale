@@ -75,6 +75,25 @@ export async function renderPortraits(
       // Don't freeze the page while drawing a whole catalogue.
       await new Promise((r) => setTimeout(r, 0));
     }
+    // Weapons and heals for the inventory screen, as "item:<id>".
+    for (const [name, src] of items) {
+      const m = /^(weapon|item)_(.+)$/.exec(name);
+      if (!m || m[2] === 'pickaxe') continue;
+      const obj = src.clone();
+      obj.rotation.set(0, Math.PI / 2, 0);
+      obj.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(obj);
+      const size = box.getSize(new THREE.Vector3());
+      obj.position.sub(box.getCenter(new THREE.Vector3()));
+      const dist = Math.max(size.x, size.y, size.z) * 2.4;
+      camera.position.set(0, 0.15 * dist, -dist);
+      camera.lookAt(0, 0, 0);
+      scene.add(obj);
+      renderer.render(scene, camera);
+      out[`item:${m[2]}`] = canvas.toDataURL('image/png');
+      scene.remove(obj);
+      await new Promise((r) => setTimeout(r, 0));
+    }
   } finally {
     renderer.dispose();
     renderer.forceContextLoss();

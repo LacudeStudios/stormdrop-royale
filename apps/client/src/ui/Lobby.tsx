@@ -1,3 +1,4 @@
+import { sound, type Volumes } from '../game/audio/Sound.ts';
 import { usePortrait } from './portraits.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -592,8 +593,23 @@ function SettingsTab({ quality, onQuality, onProfile, say }: {
       setBusy(false);
     }
   };
+  const [vol, setVol] = useState(sound.volumes);
+  const setV = (k: keyof Volumes, v: number) => {
+    sound.setVolumes({ [k]: v });
+    setVol(sound.volumes);
+  };
   return (
     <section className="lobby-settings">
+      <div className="panel cut">
+        <h2>Sound</h2>
+        {([['master', 'Master volume'], ['music', 'Lobby music'], ['sfx', 'Sound effects']] as const).map(([k, label]) => (
+          <label key={k} className="vol-row">
+            <span>{label}</span>
+            <input type="range" min={0} max={1} step={0.05} value={vol[k]} onChange={(e) => setV(k, Number(e.target.value))} />
+            <b>{Math.round(vol[k] * 100)}%</b>
+          </label>
+        ))}
+      </div>
       <div className="panel cut">
         <h2>Redeem a code</h2>
         <div className="join-code">

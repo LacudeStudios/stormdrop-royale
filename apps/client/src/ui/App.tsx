@@ -1,3 +1,4 @@
+import { sound } from '../game/audio/Sound.ts';
 import { setPortraitSource } from './portraits.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Game, type HudSnapshot } from '../game/Game.ts';
@@ -25,6 +26,18 @@ export function App() {
   const [lockFailed, setLockFailed] = useState(false);
   /** Outside a match: the lobby, unless walking around the practice island. */
   const [inMatch, setInMatch] = useState(false);
+
+  // Audio may only start after a click or key press; lobby music plays outside matches.
+  useEffect(() => {
+    const unlock = () => sound.unlock();
+    window.addEventListener('pointerdown', unlock);
+    window.addEventListener('keydown', unlock);
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, []);
+  useEffect(() => { sound.music(inMatch ? 'off' : 'lobby'); }, [inMatch]);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -41,10 +54,10 @@ export function App() {
         game = g;
         gameRef.current = g;
         setPortraitSource((list) => g.portraits(list));
-        if (import.meta.env.DEV) window.__stormdrop = g;
+        if (import.meta.env.DEV) { window.__stormdrop = g; (window as unknown as { __sound: typeof sound }).__sound = sound; }
         // Playing == mouse captured. Losing the lock (Esc, alt-tab) opens the menu.
         g.input.onLockChange = (locked) => {
-          setMenuOpen(!locked);
+          setMenuOpen(!locked && !g.inventoryOpen);
           if (locked) setLockFailed(false);
         };
         g.start();
@@ -111,7 +124,7 @@ export function App() {
           </div>
         </div>
       )}
-      {hud && gameRef.current && !(menuOpen && !inMatch) && <HUD hud={hud} map={gameRef.current.map} onLeave={leave} />}
+      {hud && gameRef.current && !(menuOpen && !inMatch) && <HUD hud={hud} map={gameRef.current.map} onLeave={leave} game={gameRef.current} />}
       {loading !== null && !error && (
         <div className="overlay center">
           <div className="loading">

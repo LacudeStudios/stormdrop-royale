@@ -43,6 +43,8 @@ export const MSG = {
   rewards: 'rw',
   /** Play your equipped emote (the server picks the clip from your account). */
   emote: 'emo',
+  /** Drop something from the inventory: { slot } | { ammo } | { material }. */
+  drop: 'drop',
 } as const;
 
 /** One fixed simulation tick of input. Flags bit 0 jump, 1 sprint, 2 crouch. */

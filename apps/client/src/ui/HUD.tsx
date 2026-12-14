@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GameMap } from '@stormdrop/shared';
-import type { HudSnapshot } from '../game/Game.ts';
+import type { Game, HudSnapshot } from '../game/Game.ts';
+import { Inventory } from './Inventory.tsx';
 import { Minimap } from './Minimap.tsx';
 import { BuildBar } from './BuildBar.tsx';
 import { MatchHud } from './MatchHud.tsx';
@@ -16,7 +17,7 @@ const MODE_LABEL: Record<HudSnapshot['mode'], string> = {
   wade: 'Wading',
 };
 
-export function HUD({ hud, map, onLeave }: { hud: HudSnapshot; map: GameMap; onLeave: () => void }) {
+export function HUD({ hud, map, onLeave, game }: { hud: HudSnapshot; map: GameMap; onLeave: () => void; game: Game }) {
   const [banner, setBanner] = useState<string | null>(null);
   const last = useRef<string | null>(null);
 
@@ -57,12 +58,20 @@ export function HUD({ hud, map, onLeave }: { hud: HudSnapshot; map: GameMap; onL
       </div>
 
       {!(hud.match?.combat.ads && hud.match.combat.slots[hud.match.combat.selected]?.id === 'sniper') && (
-        <div className={`crosshair ${hud.build.hand} ${hud.match?.combat.ads ? 'ads' : ''}`} key={`x${hud.build.hits}`}><i /><i /><i /><i /><b /></div>
+        <div className={`crosshair ${hud.build.hand} xh-${heldWeapon(hud)} ${hud.match?.combat.ads ? 'ads' : ''}`} key={`x${hud.build.hits}`}><i /><i /><i /><i /><b /></div>
       )}
       {(!hud.match || hud.match.combat.alive) && <BuildBar build={hud.build} />}
       {hud.match && <MatchHud m={hud.match} onLeave={onLeave} />}
+      {hud.match?.inventory && hud.match.combat.alive && <Inventory m={hud.match} materials={hud.build.materials} game={game} />}
     </div>
   );
+}
+
+/** Which crosshair to draw: the gun in hand, the pickaxe, or the build reticle. */
+function heldWeapon(hud: HudSnapshot): string {
+  const c = hud.match?.combat;
+  if (!c || c.selected < 0 || hud.build.hand === 'build') return 'none';
+  return c.slots[c.selected]?.id ?? 'none';
 }
 
 const NET_LABEL = { online: 'Online', connecting: 'Connecting', reconnecting: 'Reconnecting…', offline: 'Offline practice' } as const;

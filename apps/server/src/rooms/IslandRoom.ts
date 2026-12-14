@@ -119,6 +119,7 @@ export class IslandRoom extends Room<{ state: IslandState }> {
       ps.emotes = (ps.emotes + 1) & 255;
     });
     on(MSG.equip, (client, raw) => this.match.requestEquip(client.sessionId, Number(raw)));
+    on(MSG.drop, (client, raw) => this.match.requestDrop(client.sessionId, raw));
     on(MSG.interact, (client) => {
       const err = this.match.requestInteract(client.sessionId);
       if (err) client.send(MSG.hit, { kind: 'denied', reason: err });

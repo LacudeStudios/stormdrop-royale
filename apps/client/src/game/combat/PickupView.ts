@@ -1,5 +1,7 @@
 import * as THREE from 'three';
+import { sound } from '../audio/Sound.ts';
 import type { Room } from '@colyseus/sdk';
+import type { SurfaceTextures } from '../assets.ts';
 import { CHEST_RANGE, ITEM_RARITY, RARITY_COLORS, type ItemId } from '@stormdrop/shared';
 
 interface ChestInfo { x: number; y: number; z: number; yaw: number; open: boolean }
@@ -43,15 +45,25 @@ export class PickupView {
   private t = 0;
   private readonly chests = new Map<string, ShownChest>();
   private readonly chestMats = {
-    wood: new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.75 }),
+    wood: new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.75, side: THREE.DoubleSide }),
     trim: new THREE.MeshStandardMaterial({ color: 0xffc93a, roughness: 0.35, metalness: 0.8, emissive: 0xffa800, emissiveIntensity: 0.35 }),
     inside: new THREE.MeshBasicMaterial({ color: 0xffe9a0 }),
     glow: new THREE.MeshBasicMaterial({ color: 0xffc93a, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
     beam: new THREE.MeshBasicMaterial({ color: 0xffc93a, vertexColors: true, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false }),
   };
 
-  constructor(private readonly items: Map<string, THREE.Object3D>) {
+  constructor(private readonly items: Map<string, THREE.Object3D>, wood?: SurfaceTextures) {
     this.group.name = 'pickups';
+    if (wood) {
+      // Plank texture for the chest body and lid (a clone, so the repeat is our own).
+      const map = wood.map.clone();
+      map.repeat.set(1, 1);
+      map.needsUpdate = true;
+      this.chestMats.wood.map = map;
+      this.chestMats.wood.color.set(0xc08a55);
+      if (wood.normalMap) this.chestMats.wood.normalMap = wood.normalMap;
+      this.chestMats.wood.needsUpdate = true;
+    }
   }
 
   /** Closed chest within opening range (same rule as the server). */
@@ -76,7 +88,8 @@ export class PickupView {
       }
       if (c.open && !sc.info.open) {
         sc.info.open = true;
-        sc.lid.rotation.x = -1.9;
+        sound.chest(sc.info);
+        sc.lid.rotation.x = -1.75;
         for (const g of sc.glow) g.visible = false;
       }
     });
@@ -119,7 +132,7 @@ export class PickupView {
     g.position.set(info.x, info.y, info.z);
     g.rotation.y = info.yaw;
     if (info.open) {
-      lid.rotation.x = -1.9;
+      lid.rotation.x = -1.75;
       ring.visible = beam.visible = false;
     }
     return { info, obj: g, lid, glow: [ring, beam] };

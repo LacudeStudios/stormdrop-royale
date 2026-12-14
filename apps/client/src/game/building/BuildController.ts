@@ -1,3 +1,4 @@
+import { sound } from '../audio/Sound.ts';
 import {
   BUILD, BUILD_MATERIALS, chooseBuildTarget, characterBox, PICKAXE, PLACE_ERROR_TEXT, PLAYER, pickaxeTarget, slotKey,
   type BuildMaterial, type BuildSystem, type CharacterState, type CollisionWorld, type HitReport, type Materials,
@@ -80,6 +81,7 @@ export class BuildController {
       return;
     }
     this.hits++;
+    if (h.kind === 'piece' || h.kind === 'node') sound.hit((h.material ?? 'wood') as 'wood' | 'stone' | 'metal');
     if (h.kind === 'piece') this.showTarget(h.health ?? 0, h.max ?? 1, h.material ?? 'wood', !!h.building);
     else if (h.kind === 'node' && h.gained && h.material) this.addGain(h.material, h.gained);
   }

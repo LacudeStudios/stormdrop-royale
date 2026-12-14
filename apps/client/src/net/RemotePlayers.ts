@@ -109,6 +109,7 @@ export class RemotePlayers {
       if (!now.alive && r.deadAt === 0) r.deadAt = performance.now();
       if (now.alive) r.deadAt = 0;
       m.setDead(!now.alive);
+      m.setDowned(!!now.downed);
       const showing = now.alive || performance.now() - r.deadAt < 3000;
       const onScreen = showing && dist < 260 && this.frustum.intersectsSphere(this.sphere);
       m.root.visible = onScreen;

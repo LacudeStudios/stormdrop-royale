@@ -21,14 +21,19 @@ export type CharacterAssets = Record<Look['body'], CharacterAsset>;
  * The group's origin is at the feet and it faces -Z, like the rest of the game.
  */
 
-type Base = 'idle' | 'walk' | 'run' | 'sprint' | 'crouch_idle' | 'crouch_walk' | 'jump' | 'fall' | 'death' | 'dance' | `emote_${string}`;
+type Base = 'idle' | 'walk' | 'run' | 'sprint' | 'crouch_idle' | 'crouch_walk' | 'jump' | 'fall' | 'death' | 'dance' | 'crawl' | 'down_idle' | `emote_${string}`;
 type Upper = 'gun_idle' | 'gun_shoot' | 'gun_reload' | 'harvest' | 'consume';
 
 /** The speed each locomotion clip moves at as animated (m/s, measured from its root motion). */
 const CLIP_SPEED: Partial<Record<Base, number>> = {
-  walk: 1.0, run: 5.55, sprint: 8.54, crouch_walk: 0.78,
+  walk: 1.0, run: 5.55, sprint: 8.54, crouch_walk: 0.78, crawl: 1.1,
 };
 const ONCE: Base[] = ['jump', 'death'];
+const TMP_Q = new THREE.Quaternion();
+const TMP_Q2 = new THREE.Quaternion();
+const X_AXIS = new THREE.Vector3(1, 0, 0);
+/** The knocked (swim) pose already lies flat; lift it slightly so the chest rests on the ground (m, negative = up). */
+const DOWN_DROP = -0.14;
 
 /** Materials whose texture alpha cuts out the shape (hair cards, brows). */
 const isCutout = (name: string) => name.startsWith('sd_hair') || name === 'sd_brows';
@@ -53,6 +58,10 @@ export class CharacterModel {
   private oneShot: { clip: Upper; left: number } | null = null;
   private overlayW = 0;
   private dead = false;
+  /** Knocked: lie face-down and crawl (the swim clip, tipped onto the ground). */
+  private downed = false;
+  private downBlend = 0;
+  private readonly model: THREE.Object3D;
   /** Emote playing (a base clip) until the player moves. */
   private emoting: Base | null = null;
   private readonly ownMaterials: THREE.Material[] = [];
@@ -69,6 +78,7 @@ export class CharacterModel {
     // Blender's -Y front becomes +Z in glTF; turn it to face -Z.
     model.rotation.y = Math.PI;
     this.root.add(model);
+    this.model = model;
 
     const shows = (name: string): boolean => {
       if (name.startsWith('SD_outfit_')) return name.startsWith(`SD_outfit_${outfit.style}`);
@@ -174,14 +184,33 @@ export class CharacterModel {
       o.rotation.set(-Math.PI / 2, 0, 0);
       o.position.set(0.0, 0.08, 0.02);
     } else {
-      o.rotation.set(0, Math.PI / 2, -Math.PI / 2);
-      o.position.set(0.03, 0.1, -0.03);
+      // Orientation is set every frame in aimHeldGun(); here only the grip offset.
+      o.position.set(0.02, 0.09, -0.02);
     }
     o.scale.setScalar(1 / this.worldScale());
     if (id === 'pickaxe') this.ownMaterials.push(...applyWrap(o, wrapColor(this.look.wrap)));
     o.traverse((c) => { c.frustumCulled = false; });
     this.hand.add(o);
     this.held = o;
+  }
+
+  /**
+   * Guns point where the character faces (barrel = model -Z, magazine down), whatever the
+   * hand bone is doing in the current clip: world rotation = the character's, expressed in
+   * the hand's space.
+   */
+  private aimHeldGun(): void {
+    if (!this.holdingGun || !this.held || !this.hand) return;
+    this.root.updateMatrixWorld(true);
+    this.hand.getWorldQuaternion(TMP_Q);
+    this.root.getWorldQuaternion(TMP_Q2);
+    this.held.quaternion.copy(TMP_Q.invert().multiply(TMP_Q2).multiply(this.aimPitch));
+  }
+
+  /** Gun pitch to follow the camera (set by the local player; remotes stay level). */
+  private readonly aimPitch = new THREE.Quaternion();
+  setAimPitch(pitch: number): void {
+    this.aimPitch.setFromAxisAngle(X_AXIS, THREE.MathUtils.clamp(pitch, -0.9, 0.9));
   }
 
   /** The hand bone may sit under a scaled armature (cm rigs): undo that for the item. */
@@ -245,12 +274,20 @@ export class CharacterModel {
     if (this.current === name) this.base.get(name)!.reset().play();
   }
 
+  /** Knocked down (team modes): crawl instead of walking. */
+  setDowned(on: boolean): void {
+    if (on === this.downed) return;
+    this.downed = on;
+    if (on) this.emoting = null;
+  }
+
   get isEmoting(): boolean {
     return this.emoting !== null;
   }
 
   private clipFor(mode: MovementMode, speed: number): Base {
     if (this.dead) return 'death';
+    if (this.downed) return speed > 0.3 ? 'crawl' : 'down_idle';
     if (this.emoting) {
       if (mode === 'idle' && speed < 0.3) return this.emoting;
       this.emoting = null;
@@ -289,6 +326,10 @@ export class CharacterModel {
     if (action) action.timeScale = nominal ? THREE.MathUtils.clamp(speed / nominal, 0.6, 2.4) : 1;
     this.mixer.update(dt);
     this.updateOverlay(dt);
+    this.aimHeldGun();
+    // Knocked: rest the swim pose on the ground.
+    this.downBlend = THREE.MathUtils.damp(this.downBlend, this.downed && !this.dead ? 1 : 0, 8, dt);
+    this.model.position.y = -DOWN_DROP * this.downBlend;
 
     const feetAbove = Math.max(0, this.root.position.y - groundY);
     this.blob.position.set(this.root.position.x, groundY + 0.03, this.root.position.z);

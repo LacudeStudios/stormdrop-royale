@@ -9,7 +9,7 @@ import {
 export interface RemoteSnapshot {
   x: number; y: number; z: number; facing: number; mode: string; crouch: boolean;
   name: string; connected: boolean; bot: boolean;
-  team: number; alive: boolean; health: number; shield: number; held: string; look: string; swings: number; emote: string; emotes: number;
+  team: number; alive: boolean; health: number; shield: number; held: string; look: string; swings: number; emote: string; emotes: number; downed?: boolean;
 }
 
 export interface Snapshot { t: number; players: Map<string, RemoteSnapshot> }
@@ -214,6 +214,10 @@ export class NetSession {
     this.room.send(MSG.equip, slot);
   }
 
+  drop(what: { slot: number } | { ammo: string } | { material: string }): void {
+    this.room.send(MSG.drop, what);
+  }
+
   emote(): void {
     this.room.send(MSG.emote);
   }
@@ -254,7 +258,7 @@ export class NetSession {
       players.set(id, {
         x: p.x, y: p.y, z: p.z, facing: p.facing, mode: p.mode, crouch: p.crouch,
         name: p.name, connected: p.connected, bot: p.bot,
-        team: p.team, alive: p.alive, health: p.health, shield: p.shield, held: p.held, look: p.look, swings: p.swings, emote: p.emote, emotes: p.emotes,
+        team: p.team, alive: p.alive, health: p.health, shield: p.shield, held: p.held, look: p.look, swings: p.swings, emote: p.emote, emotes: p.emotes, downed: p.downed,
       });
     });
     this.snapshots.push({ t: performance.now(), players });

@@ -1,7 +1,8 @@
-import { DOWNED, downedInput } from '@stormdrop/shared';
+import { DOWNED, downedInput, isWeapon } from '@stormdrop/shared';
 import { renderPortraits } from './Portraits.ts';
 import type { Cosmetic } from '@stormdrop/shared';
 import * as THREE from 'three';
+import { sound } from './audio/Sound.ts';
 import {
   BuildSystem, emptyMaterials, ResourceNodes,
   createCharacter, createGameMap, findSafeSpot, groundBelow, locationAt, packInput, SIM_DT, stepCharacter,
@@ -68,6 +69,8 @@ export interface MatchHud {
   downed: { health: number; revive: number } | null;
   /** A knocked teammate in reach: press E to revive (progress 0-100 once started). */
   revivePrompt: { name: string; revive: number } | null;
+  /** Tab: the inventory screen is open (mouse freed, Drop buttons). */
+  inventory: boolean;
 }
 
 export interface GameOptions {
@@ -225,10 +228,14 @@ export class Game {
     if (net) {
       this.remotes = new RemotePlayers(assets.characters, q.shadows, this.world, assets.items);
       this.effects = new Effects();
-      this.pickups = new PickupView(assets.items);
+      this.pickups = new PickupView(assets.items, assets.surfaces.wood_siding);
       this.storm = new StormView();
       this.combat = new CombatController(net, this.builder, this.effects, this.pickups);
-      this.combat.onFire = () => this.character.shoot();
+      this.combat.onFire = () => {
+        this.character.shoot();
+        const h = this.combat?.holding;
+        if (h && isWeapon(h)) sound.shot(h);
+      };
       this.scene.add(this.remotes.group, this.effects.group, this.pickups.group, this.storm.group);
     }
 
@@ -236,7 +243,7 @@ export class Game {
     this.characterAssets = assets.characters;
     this.character = new CharacterModel(assets.characters, randomLook(), q.shadows);
     this.scene.add(this.character.root, this.character.shadow);
-    this.builder.onSwing = () => this.character.swing();
+    this.builder.onSwing = () => { this.character.swing(); sound.swing(); };
 
     const sp = this.map.spawn;
     this.state = createCharacter(sp.x, sp.y, sp.z);
@@ -268,14 +275,17 @@ export class Game {
       this.builder.attachNet();
       net.onShot = (m) => {
         this.effects!.shot(m.w, m.f, m.t);
+        if (m.s !== net.id) sound.shot(m.w, m.f);
         if (m.s) this.remotes?.shoot(m.s);
       };
       net.onDamage = (d) => {
         if (d.attacker === net.id) {
           this.effects!.damageNumber(d.amount, new THREE.Vector3(...d.at), d.head, d.shield);
           this.combat!.onHitConfirmed(d.head);
+          sound.hitmarker(d.head);
         }
         if (d.target === net.id) {
+          sound.hurt();
           const src = d.attacker ? this.remotes!.drawn.get(d.attacker) : null;
           const ang = src ? Math.atan2(-(src.x - this.state.x), -(src.z - this.state.z)) - this.cam.yaw : 0;
           this.hurt = { angle: src ? Math.atan2(Math.sin(ang), Math.cos(ang)) : NaN, at: performance.now() };
@@ -285,7 +295,12 @@ export class Game {
         const mine = f.killerId === net.id || f.victimId === net.id;
         this.feed.push({ ...f, at: performance.now(), mine });
         if (this.feed.length > 6) this.feed.shift();
-        if (f.revive) return;
+        if (f.revive) {
+          if (f.victimId === net.id) sound.revived();
+          return;
+        }
+        if (f.killerId === net.id && f.victimId !== net.id) sound.elim();
+        if (f.victimId === net.id && f.knock) sound.knocked();
         if (f.killerId === net.id && f.victimId !== net.id) this.elimBanner = { name: (f.knock ? 'Knocked ' : '') + f.victim, at: performance.now() };
         if (f.victimId === net.id && !f.knock) this.spectateId = f.killerId;
       };
@@ -296,6 +311,9 @@ export class Game {
       };
       net.onOver = (res) => {
         this.result = res;
+        const myTeam = this.remotes?.myTeam ?? -1;
+        if (res.winnerTeam !== null && res.winnerTeam === myTeam) sound.victory();
+        else sound.defeat();
         this.pushHud();
         if (document.pointerLockElement) document.exitPointerLock();
       };
@@ -323,6 +341,7 @@ export class Game {
     this.cam.applyMouse(mdx * ads, mdy * ads);
     let pressed = this.input.consumePressed();
     if (this.combat) pressed = this.combat.handleKeys(pressed);
+    if (pressed.includes('Tab') && this.net && this.combat?.self?.alive) this.openInventory();
     if (pressed.includes('KeyB') && !this.showcase) {
       // Online the server picks your equipped emote and everyone sees it; offline, the dance.
       if (this.net) this.net.emote();
@@ -402,6 +421,7 @@ export class Game {
     }
     this.character.root.position.copy(this.renderPos);
     this.character.root.rotation.y = this.facing;
+    this.character.setAimPitch(this.cam.pitch);
     this.character.update(dt, s.mode, speed, groundBelow(this.renderPos.x, this.renderPos.y + 0.05, this.renderPos.z, this.world));
 
     const out = this.combat?.self && !this.combat.self.alive;
@@ -419,6 +439,7 @@ export class Game {
     this.character.setHeld(held ?? '', this.items);
     const alive = this.combat?.self?.alive ?? true;
     this.character.setDead(!alive);
+    this.character.setDowned(this.selfDown.downed);
     // Reload animation: starts when the server says this player began reloading.
     const reloading = this.combat?.self?.reload ?? 0;
     if (reloading > 0 && this.lastReload <= 0) this.character.reload(reloading);
@@ -552,6 +573,7 @@ export class Game {
   }
 
   private draw(dt: number): void {
+    this.updateSound(dt);
     if (this.post) this.post.render(dt);
     else this.renderer.render(this.scene, this.camera);
   }
@@ -603,7 +625,57 @@ export class Game {
       myTeam: this.remotes?.myTeam ?? -1,
       downed: this.selfDown.downed ? { health: this.selfDown.health, revive: this.selfDown.revive } : null,
       revivePrompt: this.revivePrompt(),
+      inventory: this.inventoryOpen,
     };
+  }
+
+  private stepDist = 0;
+  private wasGrounded = true;
+  private airTime = 0;
+
+  /** Listener position, footsteps, landing thumps and the storm rumble. */
+  private updateSound(dt: number): void {
+    if (this.showcase) return;
+    sound.setListener(this.camera.position.x, this.camera.position.y, this.camera.position.z, this.cam.yaw);
+    const s = this.state;
+    const speed = Math.hypot(s.vx, s.vz);
+    const alive = !this.net || !!this.combat?.self?.alive;
+    if (s.grounded && alive) {
+      if (!this.wasGrounded && this.airTime > 0.45) sound.land();
+      this.airTime = 0;
+      if (speed > 1.2 && s.mode !== 'crouch' && s.mode !== 'crouchWalk') {
+        this.stepDist += speed * dt;
+        const stride = s.mode === 'sprint' ? 2.3 : 1.8;
+        if (this.stepDist > stride) {
+          this.stepDist = 0;
+          sound.footstep(s.mode === 'sprint');
+        }
+      }
+    } else this.airTime += dt;
+    this.wasGrounded = s.grounded;
+    const inStorm = !!this.net && this.net.room.state?.phase === 'battle' && alive && !!this.storm?.outside(s.x, s.z);
+    sound.storm(inStorm);
+  }
+
+  /** Tab: free the mouse and show the inventory (the pause menu stays shut). */
+  inventoryOpen = false;
+  openInventory(): void {
+    this.inventoryOpen = true;
+    if (document.pointerLockElement) document.exitPointerLock();
+    this.pushHud();
+  }
+
+  /** Close the inventory and capture the mouse again (call from a click or key press). */
+  closeInventory(): void {
+    if (!this.inventoryOpen) return;
+    this.inventoryOpen = false;
+    void this.input.requestLock();
+    this.pushHud();
+  }
+
+  /** Drop an inventory slot, an ammo type or 30 of a material (the server checks it). */
+  drop(what: { slot: number } | { ammo: string } | { material: string }): void {
+    this.net?.drop(what);
   }
 
   /** Knocked teammate close enough to revive (same range as the server). */

@@ -522,3 +522,69 @@ button.item-card:hover, .item-card:hover { border-color: var(--r); transform: tr
 .downed-bar div.reviving { background: var(--cyan); }
 .revive-prompt { bottom: 32%; }
 .revive-pct { margin-left: 6px; color: var(--cyan); font-weight: 800; }
+
+/* ---------- Tab inventory ---------- */
+.inventory { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(10, 4, 30, 0.55), rgba(6, 2, 18, 0.85)); pointer-events: auto; animation: inv-in 0.14s ease-out; }
+@keyframes inv-in { from { opacity: 0; transform: scale(0.98); } }
+.inv-panel { width: min(920px, 94vw); background: linear-gradient(160deg, rgba(28, 16, 72, 0.96), rgba(14, 8, 40, 0.96)); border-top: 4px solid var(--volt, #ffe23a); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%); padding: 20px 24px 26px; color: #f1eeff; }
+.inv-panel header { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.inv-panel h2 { margin: 0; font-family: var(--display, inherit); font-size: 34px; text-transform: uppercase; letter-spacing: 0.02em; font-style: italic; }
+.inv-panel header .fine { flex: 1; opacity: 0.7; font-size: 13px; }
+.inv-panel h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--cyan, #2ee6ff); }
+.inv-slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 18px; }
+.inv-slot { position: relative; min-height: 150px; padding: 26px 10px 10px; background: rgba(255, 255, 255, 0.05); border-bottom: 5px solid var(--rar, #444); display: flex; flex-direction: column; gap: 4px; overflow: hidden; }
+.inv-slot::before { content: ''; position: absolute; inset: 0; background: linear-gradient(to top, color-mix(in srgb, var(--rar, #444) 35%, transparent), transparent 70%); pointer-events: none; }
+.inv-slot.on { outline: 2px solid var(--volt, #ffe23a); }
+.inv-slot.empty { opacity: 0.45; justify-content: center; align-items: center; }
+.inv-slot kbd { position: absolute; top: 6px; left: 8px; font-size: 11px; opacity: 0.7; }
+.inv-slot b { position: relative; font-size: 16px; text-transform: uppercase; font-style: italic; }
+.inv-slot small { position: relative; font-size: 12px; opacity: 0.8; text-transform: capitalize; }
+.inv-pic { position: relative; height: 34px; margin-bottom: 4px; background: linear-gradient(90deg, var(--rar, #444), transparent); clip-path: polygon(0 0, 85% 0, 100% 100%, 0 100%); opacity: 0.9; }
+.inv-drop { position: relative; margin-top: auto; padding: 6px 10px; border: 0; background: #ff4d6d; color: #fff; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; cursor: pointer; clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+.inv-drop:hover { filter: brightness(1.15); }
+.inv-drop:disabled { background: #4a4466; cursor: default; opacity: 0.6; }
+.inv-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.inv-line { display: grid; grid-template-columns: 1fr 70px 96px; align-items: center; gap: 10px; padding: 6px 10px; background: rgba(255, 255, 255, 0.04); margin-bottom: 4px; }
+.inv-line b { text-align: right; font-size: 18px; }
+.mat-dot::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 8px; transform: rotate(45deg); background: #c08a55; }
+.mat-dot.stone::before { background: #b8bcc8; }
+.mat-dot.metal::before { background: #7fd3ff; }
+
+/* ---------- Crosshair per gun ---------- */
+/* Pistol: small and tight. */
+.crosshair.xh-pistol { width: 16px; height: 16px; }
+.crosshair.xh-pistol i:nth-child(1), .crosshair.xh-pistol i:nth-child(2) { left: 7px; height: 4px; }
+.crosshair.xh-pistol i:nth-child(3), .crosshair.xh-pistol i:nth-child(4) { top: 7px; width: 4px; }
+.crosshair.xh-pistol b { left: 7px; top: 7px; }
+/* SMG: wide spread, no centre dot. */
+.crosshair.xh-smg { width: 34px; height: 34px; }
+.crosshair.xh-smg i:nth-child(1), .crosshair.xh-smg i:nth-child(2) { left: 16px; height: 8px; }
+.crosshair.xh-smg i:nth-child(3), .crosshair.xh-smg i:nth-child(4) { top: 16px; width: 8px; }
+.crosshair.xh-smg b { display: none; }
+/* Assault rifle: medium lines plus a bright dot. */
+.crosshair.xh-ar { width: 26px; height: 26px; }
+.crosshair.xh-ar i:nth-child(1), .crosshair.xh-ar i:nth-child(2) { left: 12px; height: 7px; }
+.crosshair.xh-ar i:nth-child(3), .crosshair.xh-ar i:nth-child(4) { top: 12px; width: 7px; }
+.crosshair.xh-ar b { left: 11px; top: 11px; width: 4px; height: 4px; border-radius: 50%; background: var(--volt, #ffe23a); }
+/* Shotgun: a wide circle showing the pellet spread. */
+.crosshair.xh-shotgun { width: 64px; height: 64px; border: 2px solid rgba(255, 255, 255, 0.9); border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,0.4), inset 0 0 0 1px rgba(0,0,0,0.4); }
+.crosshair.xh-shotgun i { display: none; }
+.crosshair.xh-shotgun b { left: 29px; top: 29px; width: 3px; height: 3px; border-radius: 50%; }
+/* Sniper (hip-fire): just a dot and four tiny ticks far out; the scope takes over when aiming. */
+.crosshair.xh-sniper { width: 40px; height: 40px; }
+.crosshair.xh-sniper i:nth-child(1), .crosshair.xh-sniper i:nth-child(2) { left: 19px; height: 5px; }
+.crosshair.xh-sniper i:nth-child(3), .crosshair.xh-sniper i:nth-child(4) { top: 19px; width: 5px; }
+.crosshair.xh-sniper b { left: 18px; top: 18px; width: 4px; height: 4px; border-radius: 50%; background: #ff4d6d; }
+/* Pickaxe / heals: a single dot. */
+.crosshair.xh-none:not(.build) i, .crosshair.xh-bandage i, .crosshair.xh-medkit i, .crosshair.xh-shield_small i, .crosshair.xh-shield_big i { display: none; }
+.crosshair.xh-none:not(.build) b { width: 4px; height: 4px; left: 9px; top: 9px; border-radius: 50%; }
+
+/* ---------- Volume sliders ---------- */
+.vol-row { display: grid; grid-template-columns: 140px 1fr 52px; align-items: center; gap: 12px; padding: 6px 0; }
+.vol-row span { font-weight: 700; text-transform: uppercase; font-size: 13px; letter-spacing: 0.06em; }
+.vol-row b { text-align: right; color: var(--volt, #ffe23a); }
+.vol-row input[type='range'] { accent-color: var(--volt, #ffe23a); width: 100%; }
+.inv-pic { height: 64px; clip-path: none; background: radial-gradient(ellipse at center, color-mix(in srgb, var(--rar, #444) 45%, transparent), transparent 70%); display: grid; place-items: center; }
+.inv-pic img { max-width: 100%; max-height: 64px; object-fit: contain; filter: drop-shadow(0 3px 4px rgba(0,0,0,0.5)); }
+.inv-line { grid-template-columns: 1fr 60px 110px; }
+.inv-drop { white-space: nowrap; }

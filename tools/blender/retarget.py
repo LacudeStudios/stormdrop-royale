@@ -46,6 +46,9 @@ CLIPS = {
     "hit": ("ual1", "Hit_Chest", 0, None),
     "death": ("ual1", "Death01", 0, None),
     "dance": ("ual1", "Dance_Loop", 0, None),
+    # Knocked: the swim stroke played face-down along the ground reads as a crawl.
+    "crawl": ("ual1", "Swim_Fwd_Loop", 0, None),
+    "down_idle": ("ual1", "Swim_Idle_Loop", 0, None),
     # Emotes (cosmetics; see packages/shared/src/progression/catalog.ts).
     "emote_yes": ("ual2", "Yes", 0, None),
     "emote_cool": ("ual2", "Idle_FoldArms_Loop", 0, None),

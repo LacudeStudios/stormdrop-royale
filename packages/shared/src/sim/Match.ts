@@ -91,7 +91,7 @@ export interface MatchPlayer {
   reviveEnd: number;
 }
 
-export interface Pickup { id: number; loot: LootKind; x: number; y: number; z: number }
+export interface Pickup { id: number; loot: LootKind; x: number; y: number; z: number; /** Dropped by this player: they don't auto-grab it back until `until`. */ owner?: string; until?: number }
 
 export type MatchEvent =
   | { type: 'shot'; shooter: string; weapon: WeaponId; from: [number, number, number]; to: [number, number, number][] }
@@ -539,6 +539,7 @@ export class Match {
     const s = p.state;
     for (const pk of this.pickups.values()) {
       if ('item' in pk.loot) continue;
+      if (pk.owner === p.id && this.time < (pk.until ?? 0)) continue;
       if (Math.abs(pk.x - s.x) > 1.3 || Math.abs(pk.z - s.z) > 1.3 || Math.abs(pk.y - s.y) > 1.6) continue;
       let take = 0;
       if ('ammo' in pk.loot) {
@@ -621,6 +622,50 @@ export class Match {
     if (p.selected < 0) p.selected = slot;
     p.reloadUntil = p.useUntil = 0;
     return null;
+  }
+
+  /**
+   * Drop an inventory slot, a whole ammo type or up to 30 of a material on the floor in
+   * front of the player. A dropped gun's loaded rounds go back into the ammo pouch.
+   */
+  requestDrop(id: string, what: unknown): void {
+    const p = this.players.get(id);
+    if (!p || !p.alive || p.downed || this.phase === 'ended' || !what || typeof what !== 'object') return;
+    const w = what as { slot?: unknown; ammo?: unknown; material?: unknown };
+    let loot: LootKind | null = null;
+    if (typeof w.slot === 'number' && Number.isInteger(w.slot) && w.slot >= 0 && w.slot < INVENTORY_SLOTS) {
+      const st = p.slots[w.slot];
+      if (!st) return;
+      if (isWeapon(st.id) && st.mag > 0) {
+        const a = WEAPONS[st.id].ammo;
+        p.ammo[a] = Math.min(AMMO_MAX[a], p.ammo[a] + st.mag);
+      }
+      loot = { item: st.id, count: st.count };
+      p.slots[w.slot] = null;
+      if (p.selected === w.slot) {
+        p.selected = -1;
+        p.reloadUntil = p.useUntil = 0;
+      }
+    } else if (typeof w.ammo === 'string' && (AMMO_TYPES as readonly string[]).includes(w.ammo)) {
+      const a = w.ammo as AmmoType;
+      if (p.ammo[a] <= 0) return;
+      loot = { ammo: a, count: p.ammo[a] };
+      p.ammo[a] = 0;
+    } else if (typeof w.material === 'string' && (BUILD_MATERIALS as readonly string[]).includes(w.material)) {
+      const m = w.material as 'wood' | 'stone' | 'metal';
+      const n = Math.min(30, p.materials[m]);
+      if (n <= 0) return;
+      loot = { material: m, count: n };
+      p.materials[m] -= n;
+    }
+    if (!loot) return;
+    const s = p.state;
+    const yaw = p.facing;
+    const x = s.x - Math.sin(yaw) * 1.1;
+    const z = s.z - Math.cos(yaw) * 1.1;
+    const pk = this.addPickup(loot, x, Math.max(s.y, this.map.terrain.heightAt(x, z)), z);
+    pk.owner = p.id;
+    pk.until = this.time + 4;
   }
 
   requestEquip(id: string, slot: number): void {

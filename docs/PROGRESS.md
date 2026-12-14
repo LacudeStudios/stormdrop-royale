@@ -329,4 +329,12 @@ Same island layout; all art rebuilt in Blender with scripts in `tools/blender/`.
 - Opening a chest and the revive prompt (E next to a knocked teammate) by a real person with a mouse; the Fill toggle with two real players (the team plan is unit-tested).
 - Knocked players use the crouch animation (no separate crawl animation yet).
 
+### Update: guns, chests, inventory, crosshairs, sound
+- **Guns point forward:** the held gun is lined up with the character's facing every frame (and tilts with the camera), instead of a fixed angle on the hand bone that left it sideways. Checked from the side in a match.
+- **Chests:** plank-textured wood, lid visible from inside when open. Checked closed and open in the browser.
+- **Crawl when knocked:** the swim clips from the animation library, retargeted in Blender, played face-down. *Not yet checked visually after the last height fix.*
+- **Inventory (Tab):** every slot with a picture of the real model, ammo and materials, each with a Drop button (right-click a slot also drops). The server checks drops; you can't auto-grab your own drop for 4 s. Tested by unit test and in the browser (shotgun and 30 wood dropped).
+- **Crosshairs:** pistol small, SMG wide, AR lines + dot, shotgun circle, sniper dot (scope when aiming), single dot for pickaxe and heals.
+- **Sound and music:** all synthesised in the browser (no files): gunshots per weapon (panned and muffled by distance), reload, pickaxe hits by material, building, breaking, pickups, chests, hitmarkers, damage, eliminations, knock/revive, footsteps, landing, storm rumble, victory/defeat jingles and a lobby music loop. Volume sliders in Settings. Checked that the audio engine starts and every sound plays without errors; nobody has listened to them on real speakers yet.
+
 ## Stage 8: Online launch ⬜

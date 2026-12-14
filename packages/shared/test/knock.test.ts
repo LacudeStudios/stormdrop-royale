@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DOWNED, Match, SIM_DT, type MatchPlayer } from '../src/index.ts';
+import { AMMO_MAX, DOWNED, Match, SIM_DT, type MatchPlayer } from '../src/index.ts';
 
 /** Team 0: one player. Team 1: two players standing together. */
 function setup() {
@@ -83,5 +83,33 @@ describe('chests', () => {
     expect(m.drainEvents().some((e) => e.type === 'chest')).toBe(true);
     // Already open: E now picks up the loot instead of opening it again.
     expect(m.chestNear(a)).toBeNull();
+  });
+});
+
+describe('dropping', () => {
+  it('drops a slot, ammo and materials on the floor, and refuses junk', () => {
+    const m = new Match({ dev: true, warmupSeconds: null, seed: 3 });
+    const a = m.addPlayer('a', 'A');
+    m.devCommand('a', { op: 'arm' });
+    m.devCommand('a', { op: 'fill' });
+    const slot = a.slots.findIndex((s) => s && s.id === 'ar');
+    expect(slot).toBeGreaterThanOrEqual(0);
+    const mag = a.slots[slot]!.mag;
+    const ammo = a.ammo.medium;
+    const before = m.pickups.size;
+    m.requestDrop('a', { slot });
+    expect(a.slots[slot]).toBeNull();
+    expect(a.ammo.medium).toBe(Math.min(ammo + mag, AMMO_MAX.medium));
+    m.requestDrop('a', { ammo: 'shells' });
+    expect(a.ammo.shells).toBe(0);
+    const wood = a.materials.wood;
+    m.requestDrop('a', { material: 'wood' });
+    expect(a.materials.wood).toBe(wood - 30);
+    expect(m.pickups.size).toBe(before + 3);
+    // Nonsense requests change nothing.
+    m.requestDrop('a', { slot: 99 });
+    m.requestDrop('a', { ammo: 'plasma' });
+    m.requestDrop('a', 'hello');
+    expect(m.pickups.size).toBe(before + 3);
   });
 });
