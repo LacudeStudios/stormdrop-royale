@@ -762,3 +762,88 @@ input[type=range] { accent-color: var(--volt); }
   text-shadow: 0 2px 0 #0a2a66, 0 0 22px rgba(79,176,255,0.8);
 }
 .notice-banner small { font-family: var(--font-display); font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; font-size: 15px; color: #cfe6ff; text-shadow: 0 1px 2px #000; }
+
+/* =====================================================================================
+ * UI pass 3, from the references the user picked:
+ *  - lobby: chunky outlined logo, a colour glow behind the hero, a key-hint footer;
+ *  - HUD: round player-centred minimap with health / shield arcs, cinematic place names;
+ *  - locker / shop: tilted tape labels, pill tabs, cards that lift and tilt on hover.
+ * ===================================================================================== */
+
+/* Logo: thick dark outline and a drop, like a sticker. */
+.lobby-brand span, .brand-title, .menu-hero h1 {
+  -webkit-text-stroke: 2px #12063d; paint-order: stroke fill;
+  text-shadow: 0 3px 0 #12063d, 0 6px 0 rgba(0,0,0,0.35), 0 0 24px rgba(255,225,26,0.25);
+}
+.lobby-brand em { box-shadow: 0 3px 0 #12063d; }
+
+/* A soft spotlight of colour behind the character in the lobby. */
+.lobby::after {
+  content: ''; position: absolute; z-index: -1; pointer-events: none;
+  left: 58%; top: 52%; width: 60vmin; height: 70vmin; transform: translate(-50%, -50%);
+  background: radial-gradient(closest-side, rgba(255,90,170,0.32), rgba(120,60,255,0.18) 55%, rgba(120,60,255,0) 100%);
+  mix-blend-mode: screen; animation: heroGlow 6s ease-in-out infinite alternate;
+}
+@keyframes heroGlow { from { filter: hue-rotate(0deg); opacity: .85; } to { filter: hue-rotate(40deg); opacity: 1; } }
+
+/* Key-hint footer (thin rule above, hints spaced out). */
+.lobby-footer {
+  display: flex; align-items: center; gap: 22px; padding: 7px 22px; pointer-events: none;
+  border-top: 1px solid rgba(255,255,255,0.18); background: linear-gradient(0deg, rgba(8,3,28,0.8), rgba(8,3,28,0.35));
+  font-family: var(--font-display); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; font-size: 13px; color: rgba(255,255,255,0.82);
+}
+.lobby-footer kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; margin-right: 7px; border-radius: 50%; background: #fff; color: var(--ink); font-size: 11px; font-weight: 800; }
+.lobby-footer .sp { flex: 1; }
+
+/* Locker tabs as pills. */
+.lobby-locker .segmented button, .shop-tabs button {
+  transform: none; border-radius: 999px; padding: 7px 22px; border: 1.5px solid rgba(255,255,255,0.45); background: rgba(10,4,32,0.5);
+}
+.lobby-locker .segmented button > span { transform: none; }
+.lobby-locker .segmented button.active { background: #5fe3c0; border-color: #5fe3c0; color: #0a2a26; box-shadow: 0 0 18px rgba(95,227,192,0.45); }
+
+/* Shop header with thin rules either side, like a printed label. */
+.shop-head { display: flex; align-items: center; gap: 16px; }
+.shop-head h1 { padding: 4px 18px; background: #111; color: #fff; transform: rotate(-1.5deg); box-shadow: 0 4px 0 rgba(0,0,0,0.4); }
+.shop-head::after { content: ''; flex: 1; height: 1px; background: rgba(255,255,255,0.3); }
+
+/* Cards: lift and tilt a touch on hover; tape labels across the top corner. */
+.item-card { position: relative; overflow: hidden; transition: transform .15s ease, box-shadow .15s ease; }
+.item-card:hover { transform: translateY(-4px) rotate(-0.6deg); box-shadow: 0 14px 30px rgba(0,0,0,0.5); z-index: 1; }
+.item-card.equipped { box-shadow: 0 0 0 2px #fff, 0 10px 26px rgba(0,0,0,0.45); }
+.tape {
+  position: absolute; top: 18px; right: -34px; width: 150px; padding: 5px 0; text-align: center; transform: rotate(32deg);
+  font-family: var(--font-display); font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: 0.06em; font-size: 15px;
+  box-shadow: 0 3px 0 rgba(0,0,0,0.35); pointer-events: none; z-index: 2;
+}
+.new-tape { background: #ffd51a; color: #111; }
+.owned-tape { background: #e8e8e8; color: #222; }
+.equipped-tape { background: #111; color: #fff; }
+.item-card .owned { display: none; }
+
+/* ---------------- HUD ---------------- */
+/* Cinematic place name: big, widely spaced, with a thin rule and a small caption under it. */
+.location-banner { top: 58%; gap: 6px; }
+.location-banner strong {
+  font-family: 'Georgia', 'Times New Roman', serif; font-style: normal; font-weight: 400; text-transform: uppercase;
+  font-size: 34px; letter-spacing: 0.42em; padding: 0 0 0 0.42em; background: none; color: #fff; text-shadow: 0 2px 12px rgba(0,0,0,0.8);
+}
+.location-banner i { display: block; width: 260px; height: 1px; background: linear-gradient(90deg, rgba(255,255,255,0), #fff, rgba(255,255,255,0)); }
+.location-banner small { font-size: 12px; letter-spacing: 0.4em; opacity: 0.85; text-shadow: 0 1px 4px #000; }
+
+/* Round minimap. */
+.minimap.round { position: relative; background: none; border: 0; box-shadow: none; overflow: visible; }
+.minimap-disc {
+  position: absolute; left: 12px; top: 12px; overflow: hidden; border-radius: 50%; background: #1c5f86;
+  box-shadow: 0 0 0 3px rgba(10,4,32,0.85), 0 10px 30px rgba(0,0,0,0.5);
+}
+.minimap-world { position: absolute; left: 0; top: 0; }
+.minimap-world img { display: block; }
+.minimap-ring { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.ring-track { fill: none; stroke: rgba(10,4,32,0.75); stroke-width: 7; }
+.ring-health { fill: none; stroke: #5bea55; stroke-width: 6; stroke-linecap: round; filter: drop-shadow(0 0 4px rgba(91,234,85,0.6)); }
+.ring-shield { fill: none; stroke: #4fb0ff; stroke-width: 6; stroke-linecap: round; filter: drop-shadow(0 0 4px rgba(79,176,255,0.6)); }
+.ring-north { font-family: var(--font-display); font-weight: 900; font-size: 14px; fill: #fff; text-anchor: middle; paint-order: stroke; stroke: #0a0420; stroke-width: 3px; }
+.hud-top-right .hud-location { margin-top: 2px; text-align: center; background: none; }
+
+.lobby { isolation: isolate; }

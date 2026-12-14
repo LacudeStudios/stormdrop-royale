@@ -38,13 +38,15 @@ export function HUD({ hud, map, onLeave, game }: { hud: HudSnapshot; map: GameMa
     <div className={`hud ${hud.match ? 'in-match' : ''}`}>
       {banner && (
         <div className="location-banner" key={banner}>
-          <small>Now entering</small>
           <strong>{banner}</strong>
+          <i />
+          <small>Now entering</small>
         </div>
       )}
 
       <div className="hud-top-right">
-        <Minimap map={map} x={hud.x} z={hud.z} yaw={hud.yaw} storm={hud.match?.storm ?? null} />
+        <Minimap map={map} x={hud.x} z={hud.z} yaw={hud.yaw} storm={hud.match?.storm ?? null}
+          vitals={hud.match ? { health: hud.match.combat.health, shield: hud.match.combat.shield } : null} />
         <div className="hud-location">{hud.location ?? 'Wilderness'}</div>
         <NetBadge net={hud.net} />
         <div className="hud-small">

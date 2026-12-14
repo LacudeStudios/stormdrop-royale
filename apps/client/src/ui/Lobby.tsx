@@ -181,6 +181,14 @@ export function Lobby({ onLineup, onPractice, quality, onQuality }: Props) {
         {tab === 'profile' && <CareerTab data={data} onChanged={reload} say={say} />}
         {tab === 'settings' && <SettingsTab quality={quality} onQuality={onQuality} onProfile={updateProfile} say={say} />}
       </main>
+      <footer className="lobby-footer">
+        <span>In a match:</span>
+        <span><kbd>E</kbd>Pick up</span>
+        <span><kbd>Tab</kbd>Inventory</span>
+        <span><kbd>B</kbd>Emote</span>
+        <span className="sp" />
+        <span>Stormdrop Royale · Lacude Studios</span>
+      </footer>
     </div>
   );
 }
@@ -414,7 +422,8 @@ function ShopTab({ data, onProfile, onPreview, say }: {
                 <b>{c.name}</b>
                 <p>{c.description}</p>
               </div>
-              {owned ? <span className="owned">Owned</span> : (
+              {owned ? <span className="tape owned-tape">Owned</span> : c.rarity === 'legendary' || c.rarity === 'epic' ? <span className="tape new-tape">Hot!</span> : null}
+              {owned ? null : (
                 <button className="buy" disabled={busy === c.id || data.profile.bolts < (c.price ?? 0)} onClick={() => void buy(c)}>
                   {c.price?.toLocaleString()} Bolts
                 </button>
@@ -457,7 +466,7 @@ function LockerTab({ profile, onProfile, onPreview, say }: {
           <button className={`item-card rarity-common ${equipped === '' ? 'equipped' : ''}`} onClick={() => void equip('')}>
             <div className="art random-art">?</div>
             <div className="item-info"><small>Default</small><b>Random recruit</b><p>A new random look every match.</p></div>
-            {equipped === '' && <span className="owned">Equipped</span>}
+            {equipped === '' && <span className="tape equipped-tape">Equipped</span>}
           </button>
         )}
         {owned.map((c) => (
@@ -465,7 +474,7 @@ function LockerTab({ profile, onProfile, onPreview, say }: {
             onMouseEnter={() => c.look && onPreview(lookFor(c, profile))} onMouseLeave={() => onPreview(null)}>
             <ItemArt item={c} />
             <div className="item-info"><small>{c.rarity}</small><b>{c.name}</b><p>{c.description}</p></div>
-            {equipped === c.id && <span className="owned">Equipped</span>}
+            {equipped === c.id && <span className="tape equipped-tape">Equipped</span>}
           </button>
         ))}
       </div>
