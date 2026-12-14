@@ -1,0 +1,13 @@
+{
+  "name": "@stormdrop/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Game rules shared by client and server: map generation, physics, constants. Must stay free of DOM and Three.js so the server can run it.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json"
+  }
+}

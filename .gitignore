@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.vite/
+*.log
+.env
+.env.*
+!.env.example
+coverage/
+.DS_Store
+.screenshots/
+tools/blender/.cache/
+__pycache__/
+tools/animations/downloads/
+tools/animations/extracted/
+apps/server/data/
+.claude/

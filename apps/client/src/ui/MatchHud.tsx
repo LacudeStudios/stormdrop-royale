@@ -1,0 +1,165 @@
+import { COSMETIC } from '@stormdrop/shared';
+import { AMMO_TYPES, WEAPONS, isWeapon, type ItemId } from '@stormdrop/shared';
+import type { MatchHud as MatchHudData } from '../game/Game.ts';
+
+const AMMO_LABEL = { light: 'Light', medium: 'Medium', heavy: 'Heavy', shells: 'Shells' } as const;
+
+const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const ordinal = (n: number) => `#${n}`;
+
+export function MatchHud({ m, onLeave }: { m: MatchHudData; onLeave: () => void }) {
+  const c = m.combat;
+  const held = c.selected >= 0 ? c.slots[c.selected] : null;
+  const ammoType = held && isWeapon(held.id) ? WEAPONS[held.id].ammo : null;
+  const storm = m.storm;
+
+  return (
+    <>
+      {/* Top centre: phase / storm / players alive */}
+      <div className="match-top">
+        {m.phase === 'warmup' ? (
+          <div className="match-pill warm">
+            {m.startsIn > 0 ? <>Match starts in <b>{m.startsIn}</b></> : <>Waiting for players</>}
+          </div>
+        ) : storm && m.phase === 'battle' ? (
+          <div className={`match-pill ${storm.stage === 'shrink' ? 'shrink' : ''}`}>
+            <span className="storm-ico" />
+            {storm.stage === 'shrink' ? 'Storm closing' : storm.nr < storm.r ? 'Storm moves in' : 'Final zone'}
+            {storm.remaining > 0 && <b>{fmtTime(storm.remaining)}</b>}
+          </div>
+        ) : null}
+        <div className="match-pill alive"><span className="alive-ico" /><b>{m.alive}</b> left</div>
+        {c.elims > 0 && <div className="match-pill elims"><b>{c.elims}</b> elims</div>}
+      </div>
+
+      {m.inStorm && <div className="storm-vignette" />}
+      {m.hurt && (
+        Number.isNaN(m.hurt.angle)
+          ? <div className="hurt-flash" key={m.hurt.at} />
+          : <div className="hurt-arc" key={m.hurt.at} style={{ transform: `translate(-50%,-50%) rotate(${-m.hurt.angle}rad)` }} />
+      )}
+      {c.hitmarker > 0 && performance.now() - c.hitmarker < 180 && (
+        <div className={`hitmarker ${c.headshot ? 'head' : ''}`}><i /><i /><i /><i /></div>
+      )}
+      {m.elimBanner && (
+        <div className="elim-banner" key={m.elimBanner.at}><small>Eliminated</small><strong>{m.elimBanner.name}</strong></div>
+      )}
+      {c.prompt && m.phase !== 'ended' && c.alive && (
+        <div className="pickup-prompt"><kbd>E</kbd>Pick up <b>{c.prompt}</b></div>
+      )}
+      {(c.reloading > 0 || c.using > 0) && (
+        <div className="action-bar">
+          <span>{c.reloading > 0 ? 'Reloading' : 'Using'}</span>
+          <b>{(c.reloading || c.using).toFixed(1)}s</b>
+        </div>
+      )}
+
+      {/* Kill feed */}
+      <div className="kill-feed">
+        {m.feed.map((f) => (
+          <div key={f.at + f.victimId} className={`feed-row ${f.mine ? 'mine' : ''}`}>
+            {f.killer && f.cause !== 'storm' ? <><b>{f.killer}</b> eliminated <b>{f.victim}</b></>
+              : f.cause === 'storm' ? <><b>{f.victim}</b> was lost in the storm</>
+              : f.cause === 'fall' ? <><b>{f.victim}</b> fell to their death</>
+              : <><b>{f.victim}</b> left the match</>}
+          </div>
+        ))}
+      </div>
+
+      {/* Bottom centre: health & shield */}
+      {c.alive && (
+        <div className="vitals">
+          <div className="bar shield"><i style={{ width: `${c.shield}%` }} /><span>{c.shield}</span></div>
+          <div className="bar health"><i style={{ width: `${c.health}%` }} /><span>{c.health}</span></div>
+        </div>
+      )}
+
+      {/* Bottom right: hotbar + ammo */}
+      {c.alive && (
+        <div className="hotbar-wrap">
+          {held && isWeapon(held.id) && (
+            <div className="ammo-count"><b>{held.mag}</b><span>/ {ammoType ? c.ammo[ammoType] : 0}</span></div>
+          )}
+          <div className="hotbar">
+            <Slot k="1" active={c.selected === -1} label="Pickaxe" />
+            {c.slots.map((s, i) => (
+              <Slot key={i} k={String(i + 2)} active={c.selected === i} label={s?.name ?? ''} id={s?.id} count={s && !isWeapon(s.id) ? s.count : undefined} />
+            ))}
+          </div>
+          <div className="ammo-stock">
+            {AMMO_TYPES.map((a) => <span key={a} className={ammoType === a ? 'on' : ''}>{AMMO_LABEL[a]} <b>{c.ammo[a]}</b></span>)}
+          </div>
+        </div>
+      )}
+
+      {/* Out: spectating */}
+      {!c.alive && !m.result && (
+        <div className="spectate-bar">
+          <div><small>You placed</small><strong>{ordinal(c.placement)}</strong></div>
+          <div>{m.spectating ? <>Spectating <b>{m.spectating}</b></> : 'Match continues…'}</div>
+          <button className="btn-cut ghost" onClick={onLeave}>Back to lobby</button>
+        </div>
+      )}
+
+      {m.result && <ResultScreen m={m} onLeave={onLeave} />}
+      {c.ads && c.selected >= 0 && c.slots[c.selected]?.id === 'sniper' && <div className="scope" />}
+    </>
+  );
+}
+
+function Slot({ k, active, label, id, count }: { k: string; active: boolean; label: string; id?: ItemId; count?: number }) {
+  const rarity = id ? RARITY[id] : 'none';
+  return (
+    <div className={`slot r-${rarity} ${active ? 'active' : ''} ${label ? '' : 'empty'}`}>
+      <kbd>{k}</kbd>
+      <span>{label}</span>
+      {count !== undefined && <em>{count}</em>}
+    </div>
+  );
+}
+
+const RARITY: Record<ItemId, string> = {
+  pistol: 'common', smg: 'uncommon', ar: 'rare', shotgun: 'epic', sniper: 'legendary',
+  bandage: 'uncommon', medkit: 'uncommon', shield_small: 'rare', shield_big: 'rare',
+};
+
+function ResultScreen({ m, onLeave }: { m: MatchHudData; onLeave: () => void }) {
+  const r = m.result!;
+  const me = r.players.find((p) => p.id === m.me);
+  const won = r.winnerTeam !== null && r.winnerTeam === m.myTeam;
+  const total = r.players.length;
+  const rw = m.rewards;
+  return (
+    <div className="result-screen">
+      <div className={`result-title ${won ? 'win' : ''}`}>
+        <small>{won ? 'Victory' : 'Match over'}</small>
+        <strong>{won ? '#1 Stormbreaker' : me ? `You placed ${ordinal(me.placement)}` : 'Match over'}</strong>
+      </div>
+      {me && (
+        <div className="result-stats">
+          <div><small>Eliminations</small><b>{me.eliminations}</b></div>
+          <div><small>Damage</small><b>{me.damage}</b></div>
+          <div><small>Placement</small><b>{ordinal(me.placement)} / {total}</b></div>
+          <div className="xp"><small>XP earned</small><b>{rw ? `+${rw.xp.toLocaleString()}` : '…'}</b></div>
+          <div className="xp"><small>Bolts</small><b>{rw ? `+${rw.bolts}` : '…'}</b></div>
+        </div>
+      )}
+      <div className="result-table">
+        {r.players.slice(0, 10).map((p) => (
+          <div key={p.id} className={p.id === m.me ? 'me' : ''}>
+            <span>{ordinal(p.placement)}</span><span>{p.name}</span><span>{p.eliminations} elims</span>
+          </div>
+        ))}
+      </div>
+      {rw ? (
+        <div className="result-rewards">
+          {rw.levelAfter > rw.levelBefore && <b className="levelup">Level up! You&apos;re now level {rw.levelAfter}</b>}
+          {rw.breakdown.map(([label, v], i) => <span key={i}>{label} <i>+{v} XP</i></span>)}
+          {rw.passRewards.filter((r) => r.item).map((r) => <b key={r.tier} className="unlock">Battle Pass tier {r.tier}: {COSMETIC.get(r.item!)?.name ?? r.item} unlocked</b>)}
+          {rw.challengesDone.map((c) => <b key={c} className="unlock">Challenge complete: {c}</b>)}
+        </div>
+      ) : <p className="result-note">Saving your rewards…</p>}
+      <button className="btn-cut" onClick={onLeave}>Back to lobby</button>
+    </div>
+  );
+}

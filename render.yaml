@@ -1,0 +1,30 @@
+# Render Blueprint: the multiplayer game server (Colyseus + account API) and its PostgreSQL database.
+# In Render: New > Blueprint > connect this GitLab repository. See docs/DEPLOY.md.
+services:
+  - type: web
+    name: stormdrop-server
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start -w @stormdrop/server
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: stormdrop-db
+          property: connectionString
+      # Render's internal database connection doesn't use TLS.
+      - key: DATABASE_SSL
+        value: "false"
+      # The game page's address (GitLab Pages), for the API's CORS header. Fill in after Pages is live.
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: WARMUP_SECONDS
+        value: "30"
+
+databases:
+  - name: stormdrop-db
+    plan: free
+    databaseName: stormdrop

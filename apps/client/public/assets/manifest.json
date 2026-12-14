@@ -1,0 +1,138 @@
+{
+  "textures": {
+    "grass": {
+      "tile": 4.0,
+      "tint": false,
+      "normal": true
+    },
+    "dirt": {
+      "tile": 4.0,
+      "tint": false,
+      "normal": true
+    },
+    "rock": {
+      "tile": 6.0,
+      "tint": false,
+      "normal": true
+    },
+    "sand": {
+      "tile": 4.0,
+      "tint": false,
+      "normal": true
+    },
+    "paving": {
+      "tile": 2.2,
+      "tint": false,
+      "normal": true
+    },
+    "plaster": {
+      "tile": 3.0,
+      "tint": true,
+      "normal": true
+    },
+    "brick": {
+      "tile": 2.25,
+      "tint": false,
+      "normal": true
+    },
+    "wood_siding": {
+      "tile": 2.4,
+      "tint": true,
+      "normal": true
+    },
+    "metal_siding": {
+      "tile": 2.0,
+      "tint": true,
+      "normal": true
+    },
+    "concrete": {
+      "tile": 4.0,
+      "tint": false,
+      "normal": true
+    },
+    "roof_gravel": {
+      "tile": 3.0,
+      "tint": false,
+      "normal": true
+    },
+    "wood_floor": {
+      "tile": 2.4,
+      "tint": false,
+      "normal": true
+    },
+    "crate": {
+      "tile": 1.0,
+      "tint": false,
+      "normal": true
+    },
+    "bark": {
+      "tile": 1.5,
+      "tint": false,
+      "normal": true
+    },
+    "water": {
+      "tile": 8.0,
+      "tint": false,
+      "normal": true
+    },
+    "roof_shingles": {
+      "tile": 2.5,
+      "tint": true,
+      "normal": true
+    }
+  },
+  "models": {
+    "file": "models/world.glb",
+    "triangles": {
+      "tree_broad_a": 362,
+      "tree_broad_a_lod1": 140,
+      "tree_broad_b": 370,
+      "tree_broad_b_lod1": 140,
+      "tree_pine_a": 446,
+      "tree_pine_a_lod1": 180,
+      "tree_pine_b": 466,
+      "tree_pine_b_lod1": 212,
+      "rock_a": 448,
+      "rock_b": 448,
+      "rock_c": 448,
+      "crate": 44,
+      "window": 140,
+      "door": 120,
+      "ac_unit": 84,
+      "roof_vent": 72,
+      "chimney": 36
+    }
+  },
+  "sky": {
+    "background": "sky/sky.webp",
+    "environment": "sky/env.hdr",
+    "sunDirection": [
+      0.6416,
+      0.6691,
+      0.3749
+    ],
+    "sunElevationDeg": 42.0,
+    "horizon": "#bbc2c3",
+    "zenith": "#7d8fa2",
+    "environmentScale": 0.1832
+  },
+  "items": {
+    "file": "models/items.glb",
+    "triangles": {
+      "weapon_pickaxe": 1032,
+      "weapon_pistol": 588,
+      "weapon_smg": 912,
+      "weapon_ar": 1348,
+      "weapon_shotgun": 852,
+      "weapon_sniper": 1584,
+      "item_bandage": 376,
+      "item_medkit": 540,
+      "item_shield_small": 624,
+      "item_shield_big": 624,
+      "ammo_light": 324,
+      "ammo_medium": 324,
+      "ammo_heavy": 324,
+      "ammo_shells": 324
+    }
+  }
+}

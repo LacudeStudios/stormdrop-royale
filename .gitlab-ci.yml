@@ -1,0 +1,37 @@
+# GitLab Pages: builds the game page and publishes it at https://<user>.gitlab.io/<project>/
+#
+# Set this in Settings > CI/CD > Variables before the first run:
+#   VITE_SERVER_URL   the multiplayer server, e.g. wss://stormdrop-server.onrender.com
+#
+# The multiplayer server itself runs on Render (see render.yaml); Pages only serves files.
+
+image: node:22
+
+stages: [test, deploy]
+
+cache:
+  key:
+    files: [package-lock.json]
+  paths: [.npm/]
+
+before_script:
+  - npm ci --cache .npm --prefer-offline
+
+test:
+  stage: test
+  script:
+    - npm run typecheck
+    - npm test
+
+pages:
+  stage: deploy
+  script:
+    - test -n "$VITE_SERVER_URL" || (echo "Set the VITE_SERVER_URL CI/CD variable (wss://your-server.onrender.com)" && exit 1)
+    - npm run build
+    - rm -rf public && cp -r apps/client/dist public
+    # Pages has no server-side compression settings: ship .gz copies it can serve directly.
+    - find public -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.json' -o -name '*.glb' -o -name '*.svg' \) -exec gzip -k -9 {} \;
+  artifacts:
+    paths: [public]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
