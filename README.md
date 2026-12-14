@@ -1,9 +1,8 @@
 # Stormdrop Royale
 
 A browser-based battle royale with building, squads and bots. It needs no downloads
-and is built to run on modest hardware (Chromebooks included).
+and is built to run on modest hardware
 
-**Current stage:** 5 of 8 done (multiplayer, combat, storm, bots, matchmaking). See [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## Quick start
 Requires Node.js 20+.
@@ -52,18 +51,6 @@ Dev helpers (only with `STORMDROP_DEV=1`, which `npm run dev` sets): M fills mat
 `?direct` joins a shared test room without matchmaking, `?name=X` sets your name, `?offline`
 skips the server.
 
-### Rebuilding the art (Blender 5.2, `D:\Blender\blender.exe`)
-```
-blender -b --factory-startup --python tools/blender/textures.py
-blender -b --factory-startup --python tools/blender/cards.py
-blender -b --factory-startup --python tools/blender/models.py
-blender -b --factory-startup --python tools/blender/sky.py
-blender -b --factory-startup --python tools/blender/weapons.py
-# characters: needs the Quaternius packs in tools/animations/extracted (see tools/animations/README.md);
-# run inside an open Blender with the MCP add-on server started
-python tools/blender/mcp_client.py exec tools/blender/ubc_character.py VARIANT=male PHASE=ship
-python tools/blender/mcp_client.py exec tools/blender/ubc_character.py VARIANT=female PHASE=ship
-```
 
 ## Docs
 * [Architecture](docs/ARCHITECTURE.md): structure and key decisions
