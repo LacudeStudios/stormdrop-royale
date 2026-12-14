@@ -69,6 +69,38 @@ export class CharacterModel {
   private shadowsOn = true;
   private animAcc = 0;
 
+  /**
+   * Make a clone cheap to keep in the scene: drop the outfits and hairstyles this look does
+   * not wear (they were only hidden), stop re-composing the matrices of meshes that never move
+   * relative to the rig, and let every part share one skeleton when their bind poses match,
+   * so each frame updates and uploads one set of bone matrices per character instead of ten.
+   */
+  private static slim(model: THREE.Object3D): void {
+    const unused: THREE.Object3D[] = [];
+    const skinned: THREE.SkinnedMesh[] = [];
+    model.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      if (!o.visible) { unused.push(o); return; }
+      if (o instanceof THREE.SkinnedMesh) skinned.push(o);
+      o.matrixAutoUpdate = false;
+      o.updateMatrix();
+    });
+    for (const o of unused) o.removeFromParent();
+    // Empty group nodes left behind by the removed parts.
+    const empties: THREE.Object3D[] = [];
+    model.traverse((o) => { if (o !== model && !(o as THREE.Bone).isBone && !(o instanceof THREE.Mesh) && o.children.length === 0) empties.push(o); });
+    for (const o of empties) o.removeFromParent();
+    if (skinned.length < 2) return;
+    const first = skinned[0].skeleton;
+    const same = (s: THREE.Skeleton): boolean =>
+      s.bones.length === first.bones.length &&
+      s.bones.every((b, i) => b === first.bones[i]) &&
+      s.boneInverses.every((m, i) => m.equals(first.boneInverses[i]));
+    for (const m of skinned.slice(1)) {
+      if (m.skeleton !== first && same(m.skeleton)) m.bind(first, m.bindMatrix);
+    }
+  }
+
   constructor(assets: CharacterAssets, look: Look, castShadow = true) {
     this.look = look;
     const asset = assets[look.body];
@@ -120,6 +152,7 @@ export class CharacterModel {
         m.shadowSide = THREE.DoubleSide;
       }
     });
+    CharacterModel.slim(model);
     this.hand = model.getObjectByName('hand_r') ?? null;
 
     // The upper-body layer drives spine_02 and everything above it.

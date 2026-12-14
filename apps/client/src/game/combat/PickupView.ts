@@ -228,26 +228,41 @@ export class PickupView {
         o.material = m;
       });
     }
+    // The parts inside a pickup never move relative to it: compose their matrices once.
+    holder.traverse((c) => { if (c !== holder) { c.updateMatrix(); c.matrixAutoUpdate = false; } });
     this.shown.set(info.id, { info, obj: holder, ring, beam });
+  }
+
+  /**
+   * Far pickups and chests are taken out of the scene graph rather than just hidden: three.js
+   * still walks hidden objects every frame to update their matrices, and with hundreds of
+   * loot spots (each a model of several parts plus a beam) that was thousands of objects.
+   */
+  private attach(o: THREE.Object3D, on: boolean): void {
+    if (on && !o.parent) this.group.add(o);
+    else if (!on && o.parent) o.removeFromParent();
   }
 
   update(dt: number, viewer: THREE.Vector3): void {
     this.t += dt;
     for (const c of this.chests.values()) {
       const d = Math.abs(c.info.x - viewer.x) + Math.abs(c.info.z - viewer.z);
-      c.obj.visible = d < 130;
-      if (!c.info.open && c.obj.visible) c.glow[0].scale.setScalar(1 + Math.sin(this.t * 3) * 0.06);
+      const near = d < 130;
+      this.attach(c.obj, near);
+      if (!c.info.open && near) c.glow[0].scale.setScalar(1 + Math.sin(this.t * 3) * 0.06);
     }
     for (const s of this.shown.values()) {
       const d = Math.abs(s.info.x - viewer.x) + Math.abs(s.info.z - viewer.z);
       const visible = d < 110;
-      s.obj.visible = visible;
-      if (s.ring) s.ring.visible = visible && d < 60;
+      this.attach(s.obj, visible);
+      if (s.ring) this.attach(s.ring, visible && d < 60);
       if (s.beam) {
-        s.beam.visible = visible;
-        // Pulse gently; slightly wider the further away it is, so it still reads.
-        const w = 1 + Math.min(1.5, d / 60);
-        s.beam.scale.set(w, 1 + Math.sin(this.t * 2.2 + s.info.x) * 0.06, w);
+        this.attach(s.beam, visible);
+        if (visible) {
+          // Pulse gently; slightly wider the further away it is, so it still reads.
+          const w = 1 + Math.min(1.5, d / 60);
+          s.beam.scale.set(w, 1 + Math.sin(this.t * 2.2 + s.info.x) * 0.06, w);
+        }
       }
       if (visible && s.info.kind === 'item') {
         s.obj.rotation.y = this.t * 0.9 + s.info.x;

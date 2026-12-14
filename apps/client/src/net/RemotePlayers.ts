@@ -112,7 +112,11 @@ export class RemotePlayers {
       m.setDowned(!!now.downed);
       const showing = now.alive || performance.now() - r.deadAt < 3000;
       const onScreen = showing && dist < 260 && this.frustum.intersectsSphere(this.sphere);
-      m.root.visible = onScreen && !now.bus;
+      // Off-screen characters leave the scene graph (not just hidden): otherwise three.js
+      // still updates every bone of all 50 rigs each frame.
+      const draw = onScreen && !now.bus;
+      if (draw && !m.root.parent) this.group.add(m.root);
+      else if (!draw && m.root.parent) m.root.removeFromParent();
       m.shadow.visible = onScreen && !this.shadows && dist < 60;
       m.setCastShadow(this.shadows && dist < 40);
       if (onScreen) {

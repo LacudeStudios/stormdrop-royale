@@ -338,3 +338,29 @@ Same island layout; all art rebuilt in Blender with scripts in `tools/blender/`.
 - **Sound and music:** all synthesised in the browser (no files): gunshots per weapon (panned and muffled by distance), reload, pickaxe hits by material, building, breaking, pickups, chests, hitmarkers, damage, eliminations, knock/revive, footsteps, landing, storm rumble, victory/defeat jingles and a lobby music loop. Volume sliders in Settings. Checked that the audio engine starts and every sound plays without errors; nobody has listened to them on real speakers yet.
 
 ## Stage 8: Online launch ⬜
+
+### Update: GitHub issues #1–#6
+
+* **#6 Spawn island.** Players load onto a small island off the coast. Free guns and ammo restock
+  there every 3 s, and nothing can deal damage during warm-up. The island's loot is cleared at
+  the drop. Tested: unit test plus seen in the browser.
+* **#4 Bots.** Bots now give up on loot they cannot reach after 12 s, avoid loot on other floors,
+  jump from the bus at the right point (they used to miss and land in the sea), and do not
+  brawl armed players unarmed. There is more floor loot. In 50-bot matches, bots that never found a gun
+  dropped from 38 to 16, and the median bot is armed 6 s after landing.
+* **#1 Scope.** The sniper rifle and the marksman rifle show a full-screen scope (black mask, lens
+  edge, reticle with mil-dots; the marksman rifle has a red-dot chevron). Checked as a rendered
+  preview; not yet seen with a real mouse in a match.
+* **#3 Dance music.** Emoting plays a 124 BPM dance track; moving ends it and brings back what was
+  playing. Checked in the browser (state switches); not listened to.
+* **#5 Bus and glider models.** Downloaded models replace the hand-made ones: Quaternius bus
+  (CC0) under a Poly by Google hot-air balloon (CC-BY 3.0), and a Poly by Google parachute
+  (CC-BY 3.0) as the glider. Credits are in CREDITS.md and in Settings → Credits.
+* **#2 Performance.** Measured with 50 players together on the spawn island (medium quality):
+  CPU time to prepare a frame went from about 20.5 ms to 7.3 ms, and scene objects from 7,906 to 965.
+  * Each character dropped the outfits and hair it does not wear (they were only hidden), and
+    its parts now share one skeleton (500 skeleton updates a frame → 50).
+  * Off-screen players, far floor loot and far chests are taken out of the scene instead of
+    hidden, so their parts are no longer recalculated every frame.
+  GPU cost was not measured separately: the test browser caps or throttles the frame rate.
+
