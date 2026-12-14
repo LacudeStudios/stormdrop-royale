@@ -1,4 +1,4 @@
-import { PLAY_BOUNDS, PLAYER, SIM_DT, WATER_LEVEL } from '../constants.ts';
+import { PLAY_BOUNDS, PLAYER, SIM_DT, SPAWN_ISLAND, WATER_LEVEL } from '../constants.ts';
 import { aabb, rayAabb, type AABB } from '../math/aabb.ts';
 import { Rng } from '../math/rng.ts';
 import { BUILD_MATERIALS, BUILD } from '../building/pieces.ts';
@@ -17,7 +17,7 @@ import {
 } from '../net/protocol.ts';
 import {
   AMMO_MAX, AMMO_TYPES, CONSUMABLES, INVENTORY_SLOTS, isConsumable, isWeapon, MAX_HEALTH, MAX_SHIELD,
-  PICKUP_RANGE, WEAPONS, type AmmoType, type ItemStack, type LootKind, type WeaponId,
+  AMMO_BOX, PICKUP_RANGE, WEAPONS, type AmmoType, type ItemStack, type LootKind, type WeaponId,
 } from '../combat/items.ts';
 import { generateChests, generateLoot, rollChest, type ChestSpawn } from '../combat/loot.ts';
 import { Storm, STORM_GRACE, type StormState } from '../combat/storm.ts';
@@ -163,7 +163,7 @@ export class Match {
     this.world = { terrain: this.map.terrain, grid: this.map.grid };
     this.build = new BuildSystem(this.world, this.map.parts.length);
     this.resources = new ResourceNodes(this.map, this.map.grid);
-    this.storm = new Storm(this.seed, (x, z) => this.map.terrain.heightAt(x, z) > WATER_LEVEL + 1);
+    this.storm = new Storm(this.seed, (x, z) => this.map.terrain.heightAt(x, z) > WATER_LEVEL + 1 && !onSpawnIsland(x, z, 60));
     this.dev = opts.dev ?? false;
     this.warmupEnd = opts.warmupSeconds === null ? null : (opts.warmupSeconds ?? 20);
     this.rng = new Rng(this.seed ^ 0x9e3779b9);
@@ -205,7 +205,8 @@ export class Match {
     const n = this.players.size;
     const a = n * 2.39996;
     const r = 3 + Math.sqrt(n) * 3;
-    const sp = findSafeSpot(this.map.spawn.x + Math.cos(a) * r, this.map.spawn.z + Math.sin(a) * r, this.world);
+    // Everyone waits on the spawn island until the bus comes.
+    const sp = findSafeSpot(SPAWN_ISLAND.x + Math.cos(a) * r, SPAWN_ISLAND.z + Math.sin(a) * r, this.world);
     const num = this.nextNum++;
     const p: MatchPlayer = {
       id, num, name, team: opts.team ?? num, state: createCharacter(sp.x, sp.y, sp.z), ack: 0, facing: 0, inBus: false,
@@ -250,6 +251,7 @@ export class Match {
   /** One fixed server tick. */
   tick(dt = SIM_DT): void {
     this.time += dt;
+    if (this.phase === 'warmup') this.stockWarmupRack();
     if (this.phase === 'warmup' && this.warmupEnd !== null && this.time >= this.warmupEnd && this.players.size > 0) this.startBattle(true);
 
     for (const p of this.players.values()) {
@@ -349,6 +351,9 @@ export class Match {
   /** Start the fight. `bus`: everyone boards the bus (real matches); without it, players land straight on their drop spots (tests). */
   startBattle(bus = false): void {
     if (this.phase !== 'warmup') return;
+    // Warm-up guns stay on the island: take away the rack and anything dropped there.
+    for (const [id, pk] of this.pickups) if (onSpawnIsland(pk.x, pk.z, 25)) this.pickups.delete(id);
+    this.rack.clear();
     this.phase = 'battle';
     this.battleStart = this.time;
     this.events.push({ type: 'phase', phase: 'battle' });
@@ -437,6 +442,26 @@ export class Match {
     p.state.vx = ((b.bx - b.ax) / len) * BUS.speed * 0.4;
     p.state.vz = ((b.bz - b.az) / len) * BUS.speed * 0.4;
     this.events.push({ type: 'jump', id: p.id });
+  }
+
+  /** Warm-up guns on the spawn island: one spot per weapon, topped up when taken. */
+  private readonly rack = new Map<number, number>();
+  private rackCheckAt = 0;
+
+  private stockWarmupRack(): void {
+    if (this.time < this.rackCheckAt) return;
+    this.rackCheckAt = this.time + 3;
+    const guns = Object.keys(WEAPONS) as WeaponId[];
+    guns.forEach((w, i) => {
+      const have = this.rack.get(i);
+      if (have !== undefined && this.pickups.has(have)) return;
+      const a = (i / guns.length) * Math.PI * 2;
+      const x = SPAWN_ISLAND.x + Math.cos(a) * 14, z = SPAWN_ISLAND.z + Math.sin(a) * 14;
+      const y = this.map.terrain.heightAt(x, z);
+      this.rack.set(i, this.addPickup({ item: w, count: 1 }, x, y, z).id);
+      const ammo = WEAPONS[w].ammo;
+      this.addPickup({ ammo, count: AMMO_BOX[ammo] * 3 }, x + 0.7, y, z + 0.3);
+    });
   }
 
   private dropSpots(n: number): { x: number; z: number }[] {
@@ -894,6 +919,8 @@ export class Match {
 
   private applyDamage(q: MatchPlayer, attacker: MatchPlayer | null, amount: number, head: boolean, cause: WeaponId | 'pickaxe', at: [number, number, number]): void {
     if (!q.alive || amount <= 0 || q.inBus) return;
+    // Warm-up on the spawn island: guns work, but nobody gets hurt.
+    if (this.phase === 'warmup') return;
     if (attacker && attacker.team === q.team && attacker !== q) return;
     q.reviving = null; // getting shot stops you reviving
     const shieldHit = q.shield > 0;
@@ -1055,4 +1082,9 @@ export class Match {
     this.events = [];
     return e;
   }
+}
+
+/** Is (x, z) on the spawn island (with `margin` metres of sea around it)? */
+export function onSpawnIsland(x: number, z: number, margin = 0): boolean {
+  return Math.hypot(x - SPAWN_ISLAND.x, z - SPAWN_ISLAND.z) < SPAWN_ISLAND.r + margin;
 }

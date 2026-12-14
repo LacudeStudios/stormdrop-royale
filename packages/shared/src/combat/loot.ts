@@ -24,13 +24,13 @@ function weighted<T>(rng: Rng, list: [T, number][]): T {
 
 function rollLoot(rng: Rng): LootKind[] {
   const r = rng.next();
-  if (r < 0.45) {
+  if (r < 0.6) {
     const w = weighted(rng, WEAPON_WEIGHTS);
     const ammo = WEAPONS[w].ammo;
     // A weapon always comes with a box of its ammo next to it.
     return [{ item: w, count: 1 }, { ammo, count: AMMO_BOX[ammo] }];
   }
-  if (r < 0.75) {
+  if (r < 0.82) {
     const c = weighted(rng, CONSUMABLE_WEIGHTS);
     return [{ item: c, count: c === 'bandage' ? 5 : c === 'shield_small' ? 3 : 1 }];
   }
@@ -52,7 +52,7 @@ export function generateLoot(map: GameMap, seed: number): LootSpawn[] {
 
   for (const b of map.buildings) {
     for (let f = 0; f < b.floors; f++) {
-      const spots = rng.int(2, 3);
+      const spots = rng.int(3, 4);
       for (let s = 0; s < spots; s++) {
         for (let attempt = 0; attempt < 8; attempt++) {
           const x = b.x + rng.range(-b.w / 2 + 1.4, b.w / 2 - 1.4);
@@ -66,7 +66,7 @@ export function generateLoot(map: GameMap, seed: number): LootSpawn[] {
     }
   }
   // Open-ground loot, scattered over land.
-  for (let n = 0, tries = 0; n < 80 && tries < 700; tries++) {
+  for (let n = 0, tries = 0; n < 130 && tries < 1100; tries++) {
     const a = rng.next() * Math.PI * 2;
     const d = Math.sqrt(rng.next()) * 360;
     const x = Math.cos(a) * d;

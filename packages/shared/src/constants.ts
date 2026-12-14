@@ -10,6 +10,11 @@ export const DEFAULT_MAP_SEED = 20261214;
 export const MAP_HALF_SIZE = 500;
 /** Approximate radius of the land mass. */
 export const ISLAND_RADIUS = 390;
+/**
+ * The spawn island: a small island out at sea where everyone waits for the match to
+ * start. Nothing there can hurt anyone, and the bus picks everyone up from it.
+ */
+export const SPAWN_ISLAND = { x: 400, z: -400, r: 42, height: 3.5 } as const;
 /** Heightmap resolution (vertices per side). 257 => ~3.9 m cells. */
 export const TERRAIN_RESOLUTION = 257;
 export const WATER_LEVEL = 0;

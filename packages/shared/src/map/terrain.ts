@@ -1,4 +1,4 @@
-import { ISLAND_RADIUS, MAP_HALF_SIZE, TERRAIN_RESOLUTION } from '../constants.ts';
+import { ISLAND_RADIUS, MAP_HALF_SIZE, TERRAIN_RESOLUTION, SPAWN_ISLAND } from '../constants.ts';
 import { Noise2D } from '../math/noise.ts';
 import { lerp, smoothstep } from '../math/util.ts';
 import { LOCATIONS, MOUNTAIN } from './locations.ts';
@@ -57,6 +57,10 @@ export class Terrain {
       const t = smoothstep(loc.radius + 32, loc.radius, dist);
       if (t > 0) h = lerp(h, this.flatHeights[i], t);
     }
+    // The spawn island: a low, flat round island with a sloping beach.
+    const sd = Math.hypot(x - SPAWN_ISLAND.x, z - SPAWN_ISLAND.z);
+    const st = smoothstep(SPAWN_ISLAND.r + 18, SPAWN_ISLAND.r, sd);
+    if (st > 0) h = lerp(h, SPAWN_ISLAND.height, st);
     return h;
   }
 

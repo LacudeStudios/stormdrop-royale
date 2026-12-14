@@ -20,6 +20,7 @@ export function MatchHud({ m, onLeave }: { m: MatchHudData; onLeave: () => void 
         {m.phase === 'warmup' ? (
           <div className="match-pill warm">
             {m.startsIn > 0 ? <>Match starts in <b>{m.startsIn}</b></> : <>Waiting for players</>}
+            <span className="warm-note"> · Spawn island: guns do no damage</span>
           </div>
         ) : storm && m.phase === 'battle' ? (
           <div className={`match-pill ${storm.stage === 'shrink' ? 'shrink' : ''}`}>

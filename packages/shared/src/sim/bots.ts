@@ -22,6 +22,11 @@ type Goal = 'roam' | 'loot' | 'storm' | 'fight' | 'harvest' | 'heal' | 'revive' 
 
 interface Bot {
   id: string;
+  /** The loot being walked to and since when: give up on it if it takes too long (e.g. it's upstairs). */
+  lootKey: number;
+  lootSince: number;
+  /** Closest the bus has come to where it wants to land. */
+  busD?: number;
   /** Where an enemy was last seen, and when (chased while armed and healthy). */
   seenX: number;
   seenZ: number;
@@ -92,7 +97,7 @@ export class BotDirector {
       id, seq: 0, skill: 0.35 + this.rng() * 0.65, goal: 'roam', gx: p.state.x, gz: p.state.z, pickupId: -1, skip: new Set(),
       treeIndex: -1, target: null, shootAfter: 0, thinkAt: this.rng() * 0.2, strafe: 1, strafeUntil: 0,
       checkAt: 1, lastX: p.state.x, lastZ: p.state.z, stuck: 0, jump: false, lastHp: 100, hurtAt: -10, attacker: null,
-      nextBuildAt: 0, yaw: this.rng() * Math.PI * 2, engagedAt: 0, boxUntil: 0, crouch: false, seenX: 0, seenZ: 0, seenAt: -99,
+      nextBuildAt: 0, yaw: this.rng() * Math.PI * 2, engagedAt: 0, boxUntil: 0, crouch: false, seenX: 0, seenZ: 0, seenAt: -99, lootKey: 0, lootSince: 0,
     });
     return p;
   }
@@ -122,7 +127,14 @@ export class BotDirector {
       if (p.inBus) {
         const t = p.dropTarget ?? { x: 0, z: 0 };
         const bp = m.busPos();
-        if (Math.hypot(bp.x - t.x, bp.z - t.z) < 90 + this.rng() * 30 || m.busProgress() > 0.92) bot.jump = true;
+        const dt = Math.hypot(bp.x - t.x, bp.z - t.z);
+        // Jump when close, or once the bus starts heading away from the spot.
+        if (dt < 90 + this.rng() * 30 || (bot.busD !== undefined && dt > bot.busD + 15) || m.busProgress() > 0.85) {
+          bot.jump = true;
+          // Too far to glide there: pick land below instead, toward the middle of the island.
+          if (dt > 170) p.dropTarget = { x: bp.x * 0.6 + this.rng() * 120 - 60, z: bp.z * 0.6 + this.rng() * 120 - 60 };
+        }
+        bot.busD = Math.min(bot.busD ?? Infinity, dt);
         this.send(bot, p, 0, 0, 0, false, 0);
         continue;
       }
@@ -217,7 +229,10 @@ export class BotDirector {
         bot.engagedAt = 0;
         bot.shootAfter = m.time + 0.45 + (1 - bot.skill) * 0.9;
       }
-      if (this.bestWeapon(p, Math.hypot(enemy.state.x - s.x, enemy.state.z - s.z)) >= 0 || Math.hypot(enemy.state.x - s.x, enemy.state.z - s.z) < 6) {
+      const ed = Math.hypot(enemy.state.x - s.x, enemy.state.z - s.z);
+      const enemyArmed = enemy.slots.some((it) => it && isWeapon(it.id));
+      // Unarmed: only brawl with someone else who is unarmed; otherwise keep looking for a gun.
+      if (this.bestWeapon(p, ed) >= 0 || (ed < 6 && !enemyArmed)) {
         bot.goal = 'fight';
         bot.gx = enemy.state.x;
         bot.gz = enemy.state.z;
@@ -269,7 +284,8 @@ export class BotDirector {
 
     // 4. Chests nearby are worth a detour (better guns, plus materials).
     const chest = this.findChest(bot, p);
-    if (chest) {
+    if (chest && this.lootTooLong(bot, -1 - chest.id)) bot.skip.add(-1 - chest.id);
+    else if (chest) {
       bot.goal = 'loot';
       bot.gx = chest.x;
       bot.gz = chest.z;
@@ -285,7 +301,8 @@ export class BotDirector {
     const weapons = p.slots.filter((it) => it && isWeapon(it.id)).length;
     if (free) {
       const pk = this.findPickup(bot, p, weapons === 0 ? 90 : 45, weapons < 2);
-      if (pk) {
+      if (pk && this.lootTooLong(bot, pk.id)) bot.skip.add(pk.id);
+      else if (pk) {
         bot.goal = 'loot';
         bot.pickupId = pk.id;
         bot.gx = pk.x;
@@ -454,6 +471,16 @@ export class BotDirector {
     return best;
   }
 
+  /** True once the same loot has been chased for 12 s (unreachable: upstairs, walled in...). */
+  private lootTooLong(bot: Bot, key: number): boolean {
+    if (bot.lootKey !== key) {
+      bot.lootKey = key;
+      bot.lootSince = this.match.time;
+      return false;
+    }
+    return this.match.time - bot.lootSince > 12;
+  }
+
   /** Has a loaded gun (or ammo for it) and is in decent shape: up for a fight. */
   private ready(p: MatchPlayer): boolean {
     return p.health + p.shield >= 60 && p.slots.some((it) => it && isWeapon(it.id) && (it.mag > 0 || p.ammo[WEAPONS[it.id].ammo] > 0));
@@ -474,7 +501,7 @@ export class BotDirector {
     for (const pk of this.match.pickups.values()) {
       const loot = pk.loot;
       if (!('item' in loot) || bot.skip.has(pk.id)) continue;
-      const d = Math.hypot(pk.x - s.x, pk.z - s.z) + Math.abs(pk.y - s.y) * 2;
+      const d = Math.hypot(pk.x - s.x, pk.z - s.z) + Math.abs(pk.y - s.y) * 8;
       if (d > range) continue;
       const weapon = isWeapon(loot.item);
       if (weapon && p.slots.some((it) => it?.id === loot.item)) continue; // already has one
@@ -494,7 +521,7 @@ export class BotDirector {
     let bestD = p.slots.some((it) => it && isWeapon(it.id)) ? 30 : 50;
     for (const c of this.match.chests.values()) {
       if (c.open || bot.skip.has(-1 - c.id)) continue;
-      const d = Math.hypot(c.x - s.x, c.z - s.z) + Math.abs(c.y - s.y) * 2;
+      const d = Math.hypot(c.x - s.x, c.z - s.z) + Math.abs(c.y - s.y) * 8;
       if (d < bestD) { best = c; bestD = d; }
     }
     return best;
