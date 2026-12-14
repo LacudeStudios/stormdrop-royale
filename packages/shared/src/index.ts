@@ -26,3 +26,4 @@ export * from './cosmetics/look.ts';
 export * from './progression/catalog.ts';
 export * from './progression/progression.ts';
 export * from './net/lobby.ts';
+export * from './names.ts';

@@ -4,6 +4,7 @@ import { raycastWorld } from '../physics/raycast.ts';
 import { CONSUMABLES, PICKUP_RANGE, WEAPONS, isConsumable, isWeapon, type WeaponId } from '../combat/items.ts';
 import { packInput, type AimRay } from '../net/protocol.ts';
 import { Rng } from '../math/rng.ts';
+import { randomUsername } from '../names.ts';
 import type { Match, MatchPlayer } from './Match.ts';
 
 /**
@@ -15,13 +16,7 @@ import type { Match, MatchPlayer } from './Match.ts';
  * Decisions run about 5 times a second per bot (staggered); movement frames every tick.
  */
 
-const BOT_NAMES = [
-  'Vortexa', 'NovaKnight', 'PixelPanda', 'Brickfall', 'Zephyr_27', 'GlitchRunner', 'TideBreaker', 'Ember', 'Quillshot',
-  'MossyMaverick', 'Sunspire_Sam', 'CrateHunter', 'Driftwood', 'Kestrel', 'RampRat', 'Orbitz', 'Lumen', 'NightOwl88',
-  'Cobalt', 'Rookie_Ray', 'SaltyScout', 'Frostbyte', 'Wildcard', 'Bramble', 'Juniper', 'Hexa', 'Quasar_Q', 'Ironclad',
-  'Marigold', 'Rustbucket', 'Pebbles', 'Nimbus', 'Tango', 'Sprocket', 'Wren', 'Boulder', 'Flicker', 'Captain_Kelp',
-  'Static', 'Cinder', 'Maple', 'Talon', 'Jetsam', 'Clover', 'Ridge', 'Pip', 'Lynx', 'Saber', 'Comet', 'Dusk',
-];
+
 
 type Goal = 'roam' | 'loot' | 'storm' | 'fight' | 'harvest' | 'heal';
 
@@ -78,7 +73,10 @@ export class BotDirector {
   add(team?: number): MatchPlayer {
     const n = this.n++;
     const id = `bot_${n}`;
-    const name = BOT_NAMES[n % BOT_NAMES.length] + (n >= BOT_NAMES.length ? String(Math.floor(n / BOT_NAMES.length) + 1) : '');
+    // A believable username, unique in this match.
+    const taken = new Set([...this.match.players.values()].map((q) => q.name.toLowerCase()));
+    let name = randomUsername(this.rng);
+    for (let k = 0; taken.has(name.toLowerCase()) && k < 20; k++) name = randomUsername(this.rng);
     const p = this.match.addPlayer(id, name, { bot: true, team });
     this.bots.set(id, {
       id, seq: 0, skill: 0.35 + this.rng() * 0.65, goal: 'roam', gx: p.state.x, gz: p.state.z, pickupId: -1, skip: new Set(),

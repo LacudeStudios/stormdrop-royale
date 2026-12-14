@@ -7,7 +7,7 @@ import { api, ApiError, ensureAccount, type LobbyData, type Profile } from '../n
 import { LobbyClient } from '../net/LobbyClient.ts';
 import { GAME_MODES, type GameMode, type SearchStatus } from '../net/Matchmaker.ts';
 import type { QualityLevel } from '../game/quality.ts';
-import { CONTROLS, Logo } from './PauseMenu.tsx';
+import { CONTROLS, Credit, Logo } from './PauseMenu.tsx';
 
 type Tab = 'lobby' | 'pass' | 'shop' | 'locker' | 'profile' | 'settings';
 const TABS: [Tab, string][] = [
@@ -136,6 +136,7 @@ export function Lobby({ onLineup, onPractice, quality, onQuality }: Props) {
               <p className="fine">The server sleeps when nobody is playing. It usually takes 30–60 seconds to start.</p>
             </div>
           )}
+          <Credit />
         </div>
       </div>
     );

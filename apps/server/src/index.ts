@@ -18,7 +18,10 @@ const dev = process.env.STORMDROP_DEV === '1';
 const warmupSeconds = Number(process.env.WARMUP_SECONDS ?? 30);
 const db = await openDb({ url: process.env.DATABASE_URL });
 console.log(`[server] database: ${db.kind}`);
-const server = createGameServer({ dev, warmupSeconds, accounts: new Accounts(db), allowOrigin: process.env.CLIENT_ORIGIN });
+const accounts = new Accounts(db);
+const renamed = await accounts.renameOldGuests();
+if (renamed) console.log(`[server] gave ${renamed} old guest accounts a random username`);
+const server = createGameServer({ dev, warmupSeconds, accounts, allowOrigin: process.env.CLIENT_ORIGIN });
 await server.listen(port);
 console.log(`[server] listening on ws://localhost:${port}${dev ? ' (dev helpers on)' : ''}`);
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {

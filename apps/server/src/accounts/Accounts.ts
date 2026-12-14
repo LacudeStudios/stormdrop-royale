@@ -6,7 +6,7 @@
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import {
-  COSMETIC, STARTER_ITEMS, USERNAME_RE, WRAP_IDS,
+  COSMETIC, STARTER_ITEMS, randomUsername, USERNAME_RE, WRAP_IDS,
   challengeProgress, challengesFor, dayNumber, encodeLook, levelFor, matchReward,
   passRewardsBetween, randomLook, shopFor,
   type Look, type MatchPerformance, type PassReward,
@@ -62,7 +62,7 @@ export class Accounts {
 
   /** A new guest account (playable straight away; a username/password can be set later). */
   async createGuest(name?: string): Promise<{ token: string; profile: Profile }> {
-    const base = typeof name === 'string' && USERNAME_RE.test(name) ? name : 'Player';
+    const base = typeof name === 'string' && USERNAME_RE.test(name) ? name : '';
     return this.db.tx(async (q) => {
       const username = await this.freeName(q, base);
       const id = newId();
@@ -117,11 +117,24 @@ export class Accounts {
 
   private async freeName(q: Queryable, base: string): Promise<string> {
     for (let i = 0; i < 20; i++) {
-      const name = i === 0 && base !== 'Player' ? base : `${base.slice(0, 11)}${crypto.randomInt(1000, 99999)}`;
+      // Asked-for name first; otherwise (or if taken) a random gamer-style username.
+      const name = i === 0 && base ? base : i < 15 ? randomUsername(() => crypto.randomInt(0, 1e9) / 1e9) : `${randomUsername(() => crypto.randomInt(0, 1e9) / 1e9).slice(0, 11)}${crypto.randomInt(1000, 99999)}`;
       const r = await q.query('SELECT 1 FROM accounts WHERE username_lc = $1', [name.toLowerCase()]);
       if (!r.rows.length) return name;
     }
     return `Player${crypto.randomInt(1e6, 1e7)}`;
+  }
+
+  /** Give guests still called "Player1234" (the old automatic name) a random username. Saved accounts keep theirs. */
+  async renameOldGuests(): Promise<number> {
+    const r = await this.db.query<{ id: string }>("SELECT id FROM accounts WHERE pass_hash IS NULL AND username ~ '^Player[0-9]+$'");
+    for (const { id } of r.rows) {
+      await this.db.tx(async (q) => {
+        const name = await this.freeName(q, '');
+        await q.query('UPDATE accounts SET username = $2, username_lc = $3 WHERE id = $1', [id, name, name.toLowerCase()]);
+      });
+    }
+    return r.rows.length;
   }
 
   // ------------------------------------------------------------------ profile

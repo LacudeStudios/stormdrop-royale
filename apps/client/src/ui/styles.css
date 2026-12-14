@@ -498,3 +498,9 @@ button.item-card:hover, .item-card:hover { border-color: var(--r); transform: tr
 .lobby-wallet { flex-shrink: 0; }
 .fullscreen-btn { height: 44px; padding: 0 14px; background: var(--volt); color: var(--ink); border: 0; cursor: pointer; font-family: var(--font-display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 15px; clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); }
 .fullscreen-btn:hover { filter: brightness(1.1); }
+
+/* Studio credit on loading screens */
+.credit { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 10px; padding-left: 12px; border-left: 3px solid var(--volt); }
+.credit small { font-family: var(--font-display); font-weight: 700; font-style: italic; text-transform: uppercase; letter-spacing: 0.24em; font-size: 12px; color: var(--cyan); }
+.credit b { font-family: var(--font-display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 30px; line-height: 0.95; letter-spacing: 0.02em; }
+.credit span { font-family: var(--font-display); font-weight: 800; letter-spacing: 0.3em; font-size: 14px; color: var(--volt); }

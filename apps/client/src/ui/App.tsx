@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Game, type HudSnapshot } from '../game/Game.ts';
 import { initialQuality, saveQuality, type QualityLevel } from '../game/quality.ts';
 import { HUD } from './HUD.tsx';
-import { Logo, PauseMenu } from './PauseMenu.tsx';
+import { Credit, Logo, PauseMenu } from './PauseMenu.tsx';
 import { Lobby } from './Lobby.tsx';
 
 declare global {
@@ -121,6 +121,7 @@ export function App() {
               </div>
               <div className="loading-bar"><div style={{ width: `${Math.round(loading * 100)}%` }} /></div>
             </div>
+            <Credit />
           </div>
         </div>
       )}

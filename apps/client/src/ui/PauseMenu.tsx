@@ -27,6 +27,17 @@ export const CONTROLS: [string, string][] = [
   ['Esc', 'Pause / free mouse'],
 ];
 
+/** Studio credit, shown on the loading screens. */
+export function Credit() {
+  return (
+    <div className="credit">
+      <small>Developed by</small>
+      <b>Lacude Studios</b>
+      <span>B.OLI</span>
+    </div>
+  );
+}
+
 export function Logo() {
   return (
     <h1 className="logo">

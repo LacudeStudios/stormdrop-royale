@@ -1,6 +1,6 @@
 import { Client, type Room } from '@colyseus/sdk';
 import {
-  DEFAULT_SERVER_PORT, MSG, ROOM_NAME,
+  DEFAULT_SERVER_PORT, MSG, ROOM_NAME, randomUsername,
   type BuildMaterial, type BuildSystem, type HitReport, type InputFrame, type PieceSpec,
   type PieceType, type ResourceNodes, type SelfUpdate, type WeaponId,
 } from '@stormdrop/shared';
@@ -54,7 +54,7 @@ export function playerName(): string {
   if (fromUrl) return fromUrl;
   let n = localStorage.getItem(NAME_KEY);
   if (!n) {
-    n = `Player${Math.floor(Math.random() * 9000 + 1000)}`;
+    n = randomUsername();
     localStorage.setItem(NAME_KEY, n);
   }
   return n;
