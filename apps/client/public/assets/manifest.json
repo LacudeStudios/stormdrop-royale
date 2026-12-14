@@ -134,5 +134,13 @@
       "ammo_heavy": 324,
       "ammo_shells": 324
     }
+  },
+  "vehicles": {
+    "file": "models/vehicles.glb",
+    "triangles": {
+      "bus": 5934,
+      "glider": 1304
+    },
+    "credits": "Bus: Quaternius (CC0). Balloon, parachute: Poly by Google (CC-BY 3.0)."
   }
 }

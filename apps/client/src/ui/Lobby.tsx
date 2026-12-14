@@ -634,6 +634,12 @@ function SettingsTab({ quality, onQuality, onProfile, say }: {
           {CONTROLS.map(([k, v]) => <div key={k} className="control-row"><kbd>{k}</kbd><span>{v}</span></div>)}
         </div>
       </div>
+      <div className="panel cut">
+        <h2>Credits</h2>
+        <p className="fine">Developed by Lacude Studios · B.OLI</p>
+        <p className="fine">Characters, outfits, animations and the bus: Quaternius (CC0).<br />
+          Hot air balloon and glider: Poly by Google (CC-BY 3.0), via poly.pizza.</p>
+      </div>
     </section>
   );
 }

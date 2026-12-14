@@ -12,5 +12,6 @@ tools/blender/.cache/
 __pycache__/
 tools/animations/downloads/
 tools/animations/extracted/
+tools/vehicles/downloads/
 apps/server/data/
 .claude/

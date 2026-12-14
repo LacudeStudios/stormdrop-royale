@@ -118,12 +118,15 @@ export async function loadAssets(
     track(new GLTFLoader().loadAsync(`${BASE}models/character_female.glb`)),
   ]);
   const itemsJob = track(new GLTFLoader().loadAsync(`${BASE}models/items.glb`));
+  // Bus and glider (optional: the game falls back to simple shapes if this is missing).
+  const vehiclesJob = track(new GLTFLoader().loadAsync(`${BASE}models/vehicles.glb`).catch(() => null));
   const bgJob = track(texLoader.loadAsync(`${BASE}${manifest.sky.background}`));
   const envJob = track(new HDRLoader().loadAsync(`${BASE}${manifest.sky.environment}`));
 
   const [surfaceList, [leaves, pine, grass], gltf, [maleGltf, femaleGltf], background, envEquirect, itemsGltf] = await Promise.all([
     Promise.all(surfaceJobs), cardJobs, gltfJob, characterJob, bgJob, envJob, itemsJob,
   ]);
+  const vehiclesGltf = await vehiclesJob;
   const items = new Map<string, THREE.Object3D>();
   for (const o of [...itemsGltf.scene.children]) {
     o.traverse((c) => {
@@ -134,6 +137,10 @@ export async function loadAssets(
       }
     });
     items.set(o.name, o);
+  }
+  for (const o of [...(vehiclesGltf?.scene.children ?? [])]) {
+    o.traverse((c) => { if (c instanceof THREE.Mesh) c.castShadow = true; });
+    items.set(`vehicle_${o.name}`, o);
   }
   // New guns built from existing models: a different finish and size.
   const variant = (from: string, to: string, tint: number, scale: [number, number, number]) => {

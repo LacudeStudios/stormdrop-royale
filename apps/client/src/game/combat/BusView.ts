@@ -10,6 +10,13 @@ export class BusView {
   private t = 2;
   private target = 2;
 
+  /** Use the Blender bus model instead of the simple shapes. */
+  setModel(model: THREE.Object3D | undefined): void {
+    if (!model) return;
+    this.body.clear();
+    this.body.add(model.clone(true));
+  }
+
   constructor() {
     const paint = (c: number, rough = 0.5, metal = 0.2) => new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: metal });
     const add = (g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => {
@@ -57,8 +64,19 @@ export class BusView {
   }
 }
 
-/** A small glider wing, shown above a character while gliding. */
+let gliderModel: THREE.Object3D | null = null;
+/** Register the Blender glider; characters created after this use it. */
+export function setGliderModel(model: THREE.Object3D | undefined): void {
+  gliderModel = model ?? null;
+}
+
+/** A glider wing, shown above a character while gliding. */
 export function makeGlider(): THREE.Object3D {
+  if (gliderModel) {
+    const o = gliderModel.clone(true);
+    o.visible = false;
+    return o;
+  }
   const g = new THREE.Group();
   const wing = new THREE.Mesh(
     new THREE.CylinderGeometry(2.4, 2.4, 0.9, 20, 1, true, -Math.PI / 2, Math.PI),

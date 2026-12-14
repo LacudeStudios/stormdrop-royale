@@ -15,7 +15,7 @@ import type { FeedMessage, MatchResultMessage, RewardsMessage } from '../net/Net
 import { CombatController, type CombatHud } from './combat/CombatController.ts';
 import { Effects } from './combat/Effects.ts';
 import { PickupView } from './combat/PickupView.ts';
-import { BusView } from './combat/BusView.ts';
+import { BusView, setGliderModel } from './combat/BusView.ts';
 import { StormView, type StormInfo } from './combat/StormView.ts';
 import { CharacterModel } from './CharacterModel.ts';
 import { Input } from './Input.ts';
@@ -230,6 +230,8 @@ export class Game {
     this.items = assets.items;
     if (net) {
       this.remotes = new RemotePlayers(assets.characters, q.shadows, this.world, assets.items);
+      this.bus.setModel(assets.items.get('vehicle_bus'));
+      setGliderModel(assets.items.get('vehicle_glider'));
       this.effects = new Effects();
       this.pickups = new PickupView(assets.items, assets.surfaces.wood_siding);
       this.storm = new StormView();
