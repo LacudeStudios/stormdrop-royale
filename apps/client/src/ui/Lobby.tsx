@@ -253,7 +253,12 @@ function LobbyTab({ party, list, me, isLeader, search, searching, lobby, data, o
         {showBrowse && (
           <div className="panel cut browse">
             <h2>Open parties</h2>
-            {list.length === 0 ? <p className="fine">No public or friends-only parties with room right now.</p> : (
+            {list.length === 0 ? (
+              <p className="fine">
+                No public or friends-only parties with room right now. Testing with two players on one computer? Tabs of the
+                same browser share one account, so open the second player in another browser or a private/incognito window.
+              </p>
+            ) : (
               <ul className="browse-list">
                 {list.map((p) => (
                   <li key={p.id}>
