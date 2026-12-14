@@ -67,6 +67,9 @@ export const ChestState = schema({
   z: t.float32(),
   yaw: t.float32(),
   open: t.boolean().default(false),
+  /** Supply drop, and seconds it still had to fall when it appeared. */
+  supply: t.boolean().default(false),
+  fall: t.float32().default(0),
 }, 'ChestState');
 export type ChestState = SchemaType<typeof ChestState>;
 

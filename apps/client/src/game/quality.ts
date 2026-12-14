@@ -23,7 +23,7 @@ export function qualitySettings(level: QualityLevel): QualitySettings {
     case 'high':
       return { level, pixelRatio: Math.min(dpr, 1.75), antialias: true, shadows: true, shadowMapSize: 4096, postFx: true, fogNear: 220, fogFar: 1100, cameraFar: 1800 };
     default:
-      return { level: 'medium', pixelRatio: Math.min(dpr, 1.25), antialias: true, shadows: true, shadowMapSize: 2048, postFx: true, fogNear: 160, fogFar: 750, cameraFar: 1200 };
+      return { level: 'medium', pixelRatio: Math.min(dpr, 1.25), antialias: true, shadows: true, shadowMapSize: 3072, postFx: true, fogNear: 160, fogFar: 750, cameraFar: 1200 };
   }
 }
 

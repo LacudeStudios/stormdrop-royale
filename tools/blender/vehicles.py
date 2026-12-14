@@ -80,6 +80,7 @@ def join(objs, name):
 def import_glb(path):
     before = set(bpy.context.scene.objects)
     bpy.ops.import_scene.gltf(filepath=path)
+    bpy.context.view_layer.update()
     new = [o for o in bpy.context.scene.objects if o not in before]
     for o in new:
         if o.parent:
@@ -94,6 +95,8 @@ def append_blend(path):
         dst.objects = [n for n in src.objects]
     for o in dst.objects:
         bpy.context.scene.collection.objects.link(o)
+    # World matrices of freshly linked objects are stale until the scene is evaluated.
+    bpy.context.view_layer.update()
     return list(dst.objects)
 
 

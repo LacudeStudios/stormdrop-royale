@@ -19,7 +19,7 @@ import {
   AMMO_MAX, AMMO_TYPES, CONSUMABLES, INVENTORY_SLOTS, isConsumable, isWeapon, MAX_HEALTH, MAX_SHIELD,
   AMMO_BOX, PICKUP_RANGE, WEAPONS, type AmmoType, type ItemStack, type LootKind, type WeaponId,
 } from '../combat/items.ts';
-import { generateChests, generateLoot, rollChest, type ChestSpawn } from '../combat/loot.ts';
+import { generateChests, generateLoot, rollChest, rollSupply, type ChestSpawn } from '../combat/loot.ts';
 import { Storm, STORM_GRACE, type StormState } from '../combat/storm.ts';
 
 export type MatchPhase = 'warmup' | 'battle' | 'ended';
@@ -104,6 +104,7 @@ export type MatchEvent =
   | { type: 'knock'; victim: string; attacker: string | null; cause: WeaponId | 'pickaxe' | 'storm' | 'left' }
   | { type: 'revive'; target: string; by: string }
   | { type: 'chest'; id: number; by: string }
+  | { type: 'supply'; id: number }
   | { type: 'jump'; id: string }
   | { type: 'pickup'; added?: Pickup; removed?: number }
   | { type: 'phase'; phase: MatchPhase }
@@ -179,7 +180,7 @@ export class Match {
     let best: (ChestSpawn & { open: boolean }) | null = null;
     let bestD = CHEST_RANGE;
     for (const c of this.chests.values()) {
-      if (c.open) continue;
+      if (c.open || (c.landAt !== undefined && this.time < c.landAt)) continue;
       const d = Math.hypot(c.x - p.state.x, (c.y - p.state.y) * 0.6, c.z - p.state.z);
       if (d < bestD) { best = c; bestD = d; }
     }
@@ -190,7 +191,7 @@ export class Match {
     c.open = true;
     // Spill the loot in front of the chest (toward the player), fanned out.
     const toP = Math.atan2(p.state.x - c.x, p.state.z - c.z);
-    rollChest(this.rng).forEach((loot, i, all) => {
+    (c.supply ? rollSupply(this.rng) : rollChest(this.rng)).forEach((loot, i, all) => {
       const a = toP + (i - (all.length - 1) / 2) * 0.55;
       const x = c.x + Math.sin(a) * 1.1, z = c.z + Math.cos(a) * 1.1;
       this.addPickup(loot, x, c.y, z);
@@ -276,6 +277,7 @@ export class Match {
     for (const i of this.resources.drainRemoved()) this.removedParts.push(i);
 
     if (this.phase === 'battle') {
+      this.supplyTick();
       this.stormTick += dt;
       if (this.stormTick >= 1) {
         this.stormTick -= 1;
@@ -478,6 +480,29 @@ export class Match {
     }
     while (out.length < n) out.push({ x: this.map.spawn.x, z: this.map.spawn.z });
     return out;
+  }
+
+  /** Supply drops: the first 75 s into the battle, then every 70 s, up to six a match. */
+  private nextSupply = 75;
+  private supplies = 0;
+  static readonly SUPPLY_FALL = 14;
+
+  private supplyTick(): void {
+    if (this.supplies >= 6 || this.time - this.battleStart < this.nextSupply) return;
+    this.nextSupply += 70;
+    // Somewhere on open land inside the next safe circle, so it is worth fighting for.
+    const next = this.stormState().next;
+    for (let tries = 0; tries < 60; tries++) {
+      const a = this.rng.next() * Math.PI * 2, d = Math.sqrt(this.rng.next()) * next.r * 0.8;
+      const x = next.x + Math.sin(a) * d, z = next.z + Math.cos(a) * d;
+      const y = this.map.terrain.heightAt(x, z);
+      if (y < WATER_LEVEL + 1 || onSpawnIsland(x, z, 60)) continue;
+      if (this.map.grid.overlapsAny(aabb(x - 0.8, y + 0.05, z - 0.8, x + 0.8, y + 1.2, z + 0.8))) continue;
+      const id = 100000 + this.supplies++;
+      this.chests.set(id, { id, x, y, z, yaw: this.rng.next() * Math.PI * 2, open: false, supply: true, landAt: this.time + Match.SUPPLY_FALL });
+      this.events.push({ type: 'supply', id });
+      return;
+    }
   }
 
   /** Storm right now (during warm-up: the first circle, not moving). */

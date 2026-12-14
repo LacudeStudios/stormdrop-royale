@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  BloomEffect, BrightnessContrastEffect, type Effect, EffectComposer, EffectPass, HueSaturationEffect,
+  BloomEffect, BrightnessContrastEffect, GodRaysEffect, type Effect, EffectComposer, EffectPass, HueSaturationEffect,
   RenderPass, SMAAEffect, SMAAPreset, ToneMappingEffect, ToneMappingMode, VignetteEffect,
 } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
@@ -18,7 +18,7 @@ export class PostFX {
   private readonly composer: EffectComposer;
   private readonly ao: N8AOPostPass;
 
-  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, q: QualitySettings) {
+  constructor(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, q: QualitySettings, sun?: THREE.Mesh) {
     // Tone mapping happens in the effect pass instead.
     renderer.toneMapping = THREE.NoToneMapping;
     this.composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType });
@@ -43,12 +43,15 @@ export class PostFX {
       // AgX rolls highlights off to white instead of shifting hue (ACES turns bright skies
       // and skin orange); a touch of contrast and saturation restores punch after it.
       new ToneMappingEffect({ mode: ToneMappingMode.AGX }),
-      new BrightnessContrastEffect({ contrast: 0.1 }),
-      new HueSaturationEffect({ saturation: 0.14 }),
-      new VignetteEffect({ offset: 0.32, darkness: 0.42 }),
+      new BrightnessContrastEffect({ brightness: 0.03, contrast: 0.12 }),
+      new HueSaturationEffect({ saturation: 0.2 }),
+      new VignetteEffect({ offset: 0.38, darkness: 0.32 }),
     ];
-    if (q.level === 'high') {
-      grade.unshift(new BloomEffect({ luminanceThreshold: 1.1, luminanceSmoothing: 0.25, intensity: 0.35, mipmapBlur: true }));
+    // Bloom makes the sun, muzzle flashes and loot beams glow.
+    grade.unshift(new BloomEffect({ luminanceThreshold: 1.0, luminanceSmoothing: 0.3, intensity: q.level === 'high' ? 0.55 : 0.4, mipmapBlur: true }));
+    if (q.level === 'high' && sun) {
+      // Light shafts from the sun through trees and buildings.
+      grade.unshift(new GodRaysEffect(camera, sun, { density: 0.9, decay: 0.93, weight: 0.35, exposure: 0.42, samples: 48, clampMax: 1, blur: true, resolutionScale: 0.5 }));
     }
     this.composer.addPass(new EffectPass(camera, ...grade));
     this.composer.addPass(new EffectPass(camera, new SMAAEffect({ preset: q.level === 'high' ? SMAAPreset.HIGH : SMAAPreset.MEDIUM })));

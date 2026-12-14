@@ -631,3 +631,134 @@ button.item-card:hover, .item-card:hover { border-color: var(--r); transform: tr
 .scope2-glint { position: absolute; left: 50%; top: 50%; width: 80vh; height: 80vh; transform: translate(-50%, -50%); border-radius: 50%;
   background: radial-gradient(circle at 32% 28%, rgba(180, 220, 255, 0.10), transparent 34%), radial-gradient(circle, rgba(40, 90, 60, 0.06), rgba(0, 0, 0, 0) 70%); }
 @keyframes scope-in { from { transform: scale(1.08); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* =====================================================================================
+ * UI pass 2: depth, motion and polish.
+ * Panels get a lit top edge and a coloured header strip; buttons get a moving sheen;
+ * the lobby top bar is a solid band with an animated active tab; HUD bars are segmented.
+ * ===================================================================================== */
+:root {
+  --glass: linear-gradient(160deg, rgba(36, 18, 96, 0.82), rgba(12, 6, 36, 0.86) 60%);
+  --glass-flat: rgba(14, 7, 42, 0.84);
+  --edge: rgba(255, 255, 255, 0.22);
+  --glow-cyan: 0 0 0 1px rgba(34,227,255,0.55), 0 0 22px rgba(34,227,255,0.28);
+  --glow-volt: 0 0 0 1px rgba(255,225,26,0.6), 0 0 26px rgba(255,225,26,0.35);
+}
+@keyframes sheen { 0% { transform: translateX(-120%) skewX(-20deg); } 60%, 100% { transform: translateX(220%) skewX(-20deg); } }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes slideL { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+@keyframes breathe { 0%, 100% { box-shadow: 0 0 0 0 rgba(255,225,26,0.0); } 50% { box-shadow: 0 0 34px 4px rgba(255,225,26,0.35); } }
+
+/* Panels and cards */
+.panel, .card {
+  background: var(--glass); border: 1px solid rgba(255,255,255,0.1); border-top: 2px solid var(--edge);
+  box-shadow: 0 18px 40px -18px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,255,255,0.06);
+  backdrop-filter: blur(12px) saturate(1.3); -webkit-backdrop-filter: blur(12px) saturate(1.3);
+  animation: slideL .35s ease-out both;
+}
+.lobby-left > .panel:nth-child(2) { animation-delay: .06s; }
+.lobby-left > .panel:nth-child(3) { animation-delay: .12s; }
+.panel h2, .card h2 {
+  margin: -14px -16px 12px; padding: 9px 16px 8px; font-size: 15px; color: #fff; letter-spacing: 0.1em;
+  background: linear-gradient(90deg, rgba(34,227,255,0.28), rgba(34,227,255,0) 70%); border-left: 4px solid var(--cyan);
+}
+.panel h2::after, .card h2::after { display: none; }
+.panel h2:not(:first-child) { margin: 16px -16px 12px; }
+
+/* Lobby frame: darken the screen edges so text reads over the 3D scene. */
+.lobby::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: -1;
+  background: linear-gradient(90deg, rgba(10,4,32,0.55), rgba(10,4,32,0) 32%, rgba(10,4,32,0) 68%, rgba(10,4,32,0.45)),
+              linear-gradient(0deg, rgba(10,4,32,0.55), rgba(10,4,32,0) 30%);
+}
+.lobby-top {
+  height: 66px; background: linear-gradient(180deg, #1d0d55, #10063a); border-bottom: 0;
+  box-shadow: 0 3px 0 var(--volt), 0 10px 30px rgba(0,0,0,0.5); position: relative; z-index: 2;
+}
+.lobby-brand span { font-size: 28px; letter-spacing: 0.01em; text-shadow: 0 2px 0 #000, 0 0 18px rgba(34,227,255,0.35); }
+.lobby-tabs button { font-size: 17px; letter-spacing: 0.06em; transition: color .15s, background .15s; }
+.lobby-tabs button::after {
+  content: ''; position: absolute; left: 14px; right: 14px; bottom: 8px; height: 3px; background: var(--cyan);
+  transform: scaleX(0); transform-origin: left; transition: transform .2s ease;
+}
+.lobby-tabs button:hover::after { transform: scaleX(1); }
+.lobby-tabs button.active { background: linear-gradient(180deg, #fff27a, var(--volt) 55%, #f2c700); box-shadow: inset 0 -3px 0 rgba(0,0,0,0.18); }
+.lobby-tabs button.active::after { display: none; }
+.lobby-wallet > div { background: linear-gradient(180deg, rgba(255,255,255,0.1), rgba(255,255,255,0.03)); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); border-left: 0; box-shadow: inset 3px 0 0 var(--cyan); padding-left: 16px; }
+.lobby-wallet .bolts { box-shadow: inset 3px 0 0 var(--volt); }
+.lobby-wallet .who { box-shadow: inset 3px 0 0 #b98cff; }
+
+/* Big yellow buttons: lit gradient, moving sheen, breathing glow. */
+.play-button > span, .btn-cut:not(.ghost) {
+  position: relative; overflow: hidden;
+  background: linear-gradient(180deg, #fff59a 0%, var(--volt) 45%, #f0c400 100%);
+  box-shadow: inset 0 2px 0 rgba(255,255,255,0.6), inset 0 -4px 0 rgba(0,0,0,0.15);
+  text-shadow: 0 1px 0 rgba(255,255,255,0.5);
+}
+.play-button > span::after, .btn-cut:not(.ghost)::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 40%; pointer-events: none;
+  background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.65), rgba(255,255,255,0));
+  animation: sheen 3.2s ease-in-out infinite;
+}
+.lobby-play .play-button:not([disabled]) { animation: breathe 2.4s ease-in-out infinite; }
+.lobby-play .play-button.is-ready > span { background: linear-gradient(180deg, #a9f4ff, var(--cyan) 50%, #10b5d6); }
+.btn-cut.ghost { background: rgba(255,255,255,0.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.22); }
+.btn-cut.ghost:hover { background: rgba(255,255,255,0.2); }
+
+/* Mode cards */
+.mode-select button {
+  background: linear-gradient(160deg, rgba(58,26,150,0.8), rgba(14,7,42,0.9)); border: 1px solid rgba(255,255,255,0.14);
+  transition: transform .12s ease, box-shadow .12s ease, background .12s;
+}
+.mode-select button:hover:not(:disabled) { transform: translateY(-2px); box-shadow: var(--glow-cyan); }
+.mode-select button.active { background: linear-gradient(180deg, #8ff1ff, var(--cyan) 60%, #0fb4d4); box-shadow: var(--glow-cyan); }
+.segmented button { transition: background .12s, transform .12s; }
+.segmented button:hover { transform: translateY(-1px); }
+.segmented button.active { background: linear-gradient(180deg, #8ff1ff, var(--cyan)); box-shadow: var(--glow-cyan); }
+
+/* Lists, inputs */
+.party-list li { background: linear-gradient(90deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02)); transition: background .15s; }
+.party-list li:hover { background: linear-gradient(90deg, rgba(255,255,255,0.14), rgba(255,255,255,0.04)); }
+input[type=text], .join-code input, .panel input:not([type=range]) {
+  background: rgba(0,0,0,0.35); border: 1px solid rgba(255,255,255,0.18); color: #fff; transition: border-color .15s, box-shadow .15s;
+}
+.join-code input:focus, .panel input:not([type=range]):focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(34,227,255,0.2); }
+input[type=range] { accent-color: var(--volt); }
+
+/* Overlays / menus */
+.overlay.center { background: radial-gradient(ellipse at 25% 30%, rgba(90,36,214,0.55), rgba(12,6,36,0.92) 65%), linear-gradient(180deg, rgba(0,0,0,0), rgba(0,0,0,0.4)); }
+.menu-hero, .menu-side { animation: rise .4s ease-out both; }
+.menu-side { animation-delay: .08s; }
+
+/* ---------------- Match HUD ---------------- */
+.match-pill { background: var(--glass-flat); box-shadow: 0 6px 18px rgba(0,0,0,0.35); clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%); padding: 6px 18px; }
+.vitals { width: 320px; gap: 5px; }
+.bar { height: 22px; background: rgba(8,4,26,0.78); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.12); }
+.bar.shield { height: 14px; }
+.bar i { box-shadow: inset 0 2px 0 rgba(255,255,255,0.35), inset 0 -3px 0 rgba(0,0,0,0.2); }
+.bar::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 calc(10% - 2px), rgba(8,4,26,0.55) calc(10% - 2px) 10%);
+}
+.bar.health i { background: linear-gradient(180deg, #a6ff8f, #46d63e 55%, #2aa52e); }
+.bar.shield i { background: linear-gradient(180deg, #b5e6ff, #3fa0ff 55%, #2269e0); }
+.bar span { z-index: 1; }
+.slot { background: linear-gradient(180deg, rgba(36,18,96,0.75), rgba(10,5,30,0.85)); box-shadow: inset 0 1px 0 rgba(255,255,255,0.1); transition: transform .1s; }
+.slot.active { transform: translateY(-6px); box-shadow: 0 0 0 2px #fff, 0 10px 24px rgba(0,0,0,0.45); }
+.ammo-count b { text-shadow: 0 2px 0 #000, 0 0 14px rgba(255,255,255,0.25); }
+.feed-row { background: linear-gradient(90deg, rgba(12,6,36,0.8), rgba(12,6,36,0.2)); border-left: 3px solid rgba(255,255,255,0.25); }
+.mat { background: var(--glass-flat); }
+.minimap { border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(0,0,0,0.6), 0 10px 30px rgba(0,0,0,0.45); }
+.result-screen { animation: rise .45s ease-out both; }
+
+/* Supply drop / big notices */
+.notice-banner {
+  position: absolute; top: 20%; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px;
+  animation: banner 4.5s ease forwards; white-space: nowrap; pointer-events: none;
+}
+.notice-banner strong {
+  font-family: var(--font-display); font-weight: 900; font-style: italic; text-transform: uppercase; font-size: 40px; letter-spacing: 0.02em;
+  color: #fff; padding: 2px 26px; background: linear-gradient(90deg, rgba(47,125,255,0), rgba(47,125,255,0.85) 20%, rgba(47,125,255,0.85) 80%, rgba(47,125,255,0));
+  text-shadow: 0 2px 0 #0a2a66, 0 0 22px rgba(79,176,255,0.8);
+}
+.notice-banner small { font-family: var(--font-display); font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; font-size: 15px; color: #cfe6ff; text-shadow: 0 1px 2px #000; }

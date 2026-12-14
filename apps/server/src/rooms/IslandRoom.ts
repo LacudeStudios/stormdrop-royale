@@ -361,6 +361,11 @@ export class IslandRoom extends Room<{ state: IslandState }> {
         if (cs) cs.open = true;
         break;
       }
+      case 'supply': {
+        const c = this.match.chests.get(e.id);
+        if (c) this.state.chests.set(String(c.id), new ChestState({ x: c.x, y: c.y, z: c.z, yaw: c.yaw, open: false, supply: true, fall: Math.max(0, (c.landAt ?? 0) - this.match.time) }));
+        break;
+      }
       case 'revive': {
         const t = this.match.players.get(e.target);
         const by = this.match.players.get(e.by);

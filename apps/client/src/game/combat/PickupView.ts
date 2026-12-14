@@ -4,8 +4,8 @@ import type { Room } from '@colyseus/sdk';
 import type { SurfaceTextures } from '../assets.ts';
 import { CHEST_RANGE, ITEM_RARITY, RARITY_COLORS, type ItemId } from '@stormdrop/shared';
 
-interface ChestInfo { x: number; y: number; z: number; yaw: number; open: boolean }
-interface ShownChest { info: ChestInfo; obj: THREE.Group; lid: THREE.Object3D; glow: THREE.Object3D[] }
+interface ChestInfo { x: number; y: number; z: number; yaw: number; open: boolean; supply?: boolean; fall?: number }
+interface ShownChest { info: ChestInfo; obj: THREE.Group; lid: THREE.Object3D; glow: THREE.Object3D[]; landAt?: number; chute?: THREE.Object3D }
 
 export interface PickupInfo { id: string; kind: string; what: string; count: number; x: number; y: number; z: number }
 
@@ -50,7 +50,12 @@ export class PickupView {
     inside: new THREE.MeshBasicMaterial({ color: 0xffe9a0 }),
     glow: new THREE.MeshBasicMaterial({ color: 0xffc93a, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
     beam: new THREE.MeshBasicMaterial({ color: 0xffc93a, vertexColors: true, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false }),
+    supply: new THREE.MeshStandardMaterial({ color: 0x2f7dff, roughness: 0.45, metalness: 0.3 }),
+    supplyGlow: new THREE.MeshBasicMaterial({ color: 0x4fb0ff, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
+    supplyBeam: new THREE.MeshBasicMaterial({ color: 0x4fb0ff, vertexColors: true, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false }),
   };
+  /** Called when a supply drop appears (for the HUD notice). */
+  onSupply: ((x: number, z: number) => void) | null = null;
 
   constructor(private readonly items: Map<string, THREE.Object3D>, wood?: SurfaceTextures) {
     this.group.name = 'pickups';
@@ -82,7 +87,11 @@ export class PickupView {
     room.state?.chests?.forEach((c: ChestInfo, id: string) => {
       let sc = this.chests.get(id);
       if (!sc) {
-        sc = this.makeChest({ x: c.x, y: c.y, z: c.z, yaw: c.yaw, open: c.open });
+        sc = this.makeChest({ x: c.x, y: c.y, z: c.z, yaw: c.yaw, open: c.open, supply: c.supply, fall: c.fall });
+        if (c.supply && (c.fall ?? 0) > 0.2) {
+          sc.landAt = performance.now() + (c.fall ?? 0) * 1000;
+          this.onSupply?.(c.x, c.z);
+        }
         this.chests.set(id, sc);
         this.group.add(sc.obj);
       }
@@ -100,7 +109,8 @@ export class PickupView {
     const m = this.chestMats;
     const g = new THREE.Group();
     const W = 0.95, D = 0.6, H = 0.5;
-    const body = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), m.wood);
+    const sup = !!info.supply;
+    const body = new THREE.Mesh(new THREE.BoxGeometry(W, H, D), sup ? m.supply : m.wood);
     body.position.y = H / 2;
     body.castShadow = body.receiveShadow = true;
     g.add(body);
@@ -123,19 +133,31 @@ export class PickupView {
     lock.position.set(0, 0.02, D + 0.01);
     lid.add(lock);
     g.add(lid);
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.85, 32).rotateX(-Math.PI / 2), m.glow);
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.85, 32).rotateX(-Math.PI / 2), sup ? m.supplyGlow : m.glow);
     ring.position.y = 0.03;
     g.add(ring);
-    const beam = new THREE.Mesh(this.beamGeo, m.beam);
-    beam.scale.set(1.3, 0.8, 1.3);
+    const beam = new THREE.Mesh(this.beamGeo, sup ? m.supplyBeam : m.beam);
+    beam.scale.set(1.3, sup ? 4 : 0.8, 1.3);
     g.add(beam);
+    let chute: THREE.Object3D | undefined;
+    if (sup) {
+      // Bigger crate, hanging under the glider canopy while it falls.
+      g.scale.setScalar(1.4);
+      const src = this.items.get('vehicle_glider');
+      if (src) {
+        chute = src.clone(true);
+        chute.position.y = -0.6;
+        chute.scale.setScalar(0.75);
+        g.add(chute);
+      }
+    }
     g.position.set(info.x, info.y, info.z);
     g.rotation.y = info.yaw;
     if (info.open) {
       lid.rotation.x = -1.75;
       ring.visible = beam.visible = false;
     }
-    return { info, obj: g, lid, glow: [ring, beam] };
+    return { info, obj: g, lid, glow: [ring, beam], chute };
   }
 
   sync(room: Room): void {
@@ -247,8 +269,16 @@ export class PickupView {
     this.t += dt;
     for (const c of this.chests.values()) {
       const d = Math.abs(c.info.x - viewer.x) + Math.abs(c.info.z - viewer.z);
-      const near = d < 130;
+      const falling = c.landAt !== undefined && performance.now() < c.landAt;
+      const near = d < 130 || (!!c.info.supply && !c.info.open);
       this.attach(c.obj, near);
+      if (c.info.supply) {
+        const left = c.landAt ? Math.max(0, (c.landAt - performance.now()) / 1000) : 0;
+        c.obj.position.y = c.info.y + left * 9;
+        c.obj.rotation.z = falling ? Math.sin(this.t * 1.3) * 0.08 : 0;
+        if (c.chute) c.chute.visible = falling;
+        c.glow[0].visible = !falling && !c.info.open;
+      }
       if (!c.info.open && near) c.glow[0].scale.setScalar(1 + Math.sin(this.t * 3) * 0.06);
     }
     for (const s of this.shown.values()) {

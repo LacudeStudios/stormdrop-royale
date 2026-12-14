@@ -1,3 +1,4 @@
+import { SunFx } from './world/sunFx.ts';
 import { DOWNED, downedInput, isWeapon } from '@stormdrop/shared';
 import { renderPortraits } from './Portraits.ts';
 import type { Cosmetic } from '@stormdrop/shared';
@@ -63,6 +64,8 @@ export interface MatchHud {
   hurt: { angle: number; at: number } | null;
   /** "You eliminated X" banner. */
   elimBanner: { name: string; at: number } | null;
+  /** Big centre notice, e.g. a supply drop incoming. */
+  notice: { text: string; sub: string; at: number } | null;
   result: MatchResultMessage | null;
   /** XP, Bolts and unlocks the server saved to the account (signed-in players). */
   rewards: RewardsMessage | null;
@@ -111,6 +114,7 @@ export class Game {
   private fps = 0;
   private readonly resizeObserver: ResizeObserver;
   private readonly post: PostFX | null;
+  private readonly sunFx: SunFx;
   private shadowTexel = 0;
   private readonly shadowCentre = new THREE.Vector3();
   readonly build: BuildSystem;
@@ -134,6 +138,7 @@ export class Game {
   private feed: MatchHud['feed'] = [];
   private hurt: MatchHud['hurt'] = null;
   private elimBanner: MatchHud['elimBanner'] = null;
+  private notice: MatchHud['notice'] = null;
   private result: MatchResultMessage | null = null;
   private rewards: RewardsMessage | null = null;
   private selfEmotes = -1;
@@ -185,27 +190,27 @@ export class Game {
     this.renderer.shadowMap.enabled = q.shadows;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.toneMapping = THREE.AgXToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.toneMappingExposure = 1.15;
 
     this.camera = new THREE.PerspectiveCamera(70, 1, 0.1, q.cameraFar);
     this.cam = new ThirdPersonCamera(this.camera);
     // Aerial perspective: distant land fades into the sky's horizon colour.
     // Height fog does the aerial perspective; the linear part only hides the far edge.
-    installAtmosphere(assets.sky.sunDirection, { density: 0.0011, falloff: 0.018 });
-    this.scene.fog = new THREE.Fog(assets.sky.horizon, q.fogFar * 0.6, q.fogFar);
+    installAtmosphere(assets.sky.sunDirection, { density: 0.00055, falloff: 0.02 });
+    this.scene.fog = new THREE.Fog(assets.sky.horizon, q.fogFar * 0.72, q.fogFar);
     this.scene.background = assets.sky.horizon;
     this.scene.environment = assets.sky.environment;
-    this.scene.environmentIntensity = assets.sky.environmentScale * 0.32;
+    this.scene.environmentIntensity = assets.sky.environmentScale * 0.5;
 
     // A little warm bounce light from the ground, which the sky environment lacks.
-    this.scene.add(new THREE.HemisphereLight(0xbfd4e6, 0x6b5b42, 0.25));
-    this.sun = new THREE.DirectionalLight(0xfff0dc, 3.6);
+    this.scene.add(new THREE.HemisphereLight(0xcfe3ff, 0x7a6a4c, 0.6));
+    this.sun = new THREE.DirectionalLight(0xfff1d8, 4.4);
     this.sunOffset = assets.sky.sunDirection.clone().multiplyScalar(160);
     if (q.shadows) {
       this.sun.castShadow = true;
       this.sun.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize);
       const s = this.sun.shadow.camera;
-      const r = q.level === 'high' ? 90 : 60;
+      const r = q.level === 'high' ? 90 : 65;
       this.shadowTexel = (2 * r) / q.shadowMapSize;
       s.left = -r; s.right = r; s.top = r; s.bottom = -r; s.near = 20; s.far = 400;
       this.sun.shadow.bias = -0.0005;
@@ -214,6 +219,9 @@ export class Game {
       this.sun.shadow.radius = q.level === 'high' ? 2.5 : 1.5;
     }
     this.scene.add(this.sun, this.sun.target);
+    // Visible sun disc + halo, and a lens flare on medium and high.
+    this.sunFx = new SunFx(assets.sky.sunDirection, q.cameraFar, q.postFx);
+    this.scene.add(this.sunFx.group);
 
     const t0 = performance.now();
     this.map = createGameMap();
@@ -234,6 +242,11 @@ export class Game {
       setGliderModel(assets.items.get('vehicle_glider'));
       this.effects = new Effects();
       this.pickups = new PickupView(assets.items, assets.surfaces.wood_siding);
+      this.pickups.onSupply = (x, z) => {
+        const loc = locationAt(x, z);
+        this.notice = { text: 'Supply drop incoming', sub: loc ? `Near ${loc}` : 'Watch the sky', at: performance.now() };
+        sound.supply();
+      };
       this.storm = new StormView();
       this.combat = new CombatController(net, this.builder, this.effects, this.pickups);
       this.combat.onFire = () => {
@@ -261,7 +274,7 @@ export class Game {
     this.input = new Input(canvas);
     this.input.onLockChange = () => this.pushHud();
 
-    this.post = PostFXClass ? new PostFXClass(this.renderer, this.scene, this.camera, q) : null;
+    this.post = PostFXClass ? new PostFXClass(this.renderer, this.scene, this.camera, q, this.sunFx.disc) : null;
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas);
@@ -590,6 +603,7 @@ export class Game {
 
   private draw(dt: number): void {
     this.updateSound(dt);
+    this.sunFx.update(this.camera);
     if (this.post) this.post.render(dt);
     else this.renderer.render(this.scene, this.camera);
   }
@@ -636,6 +650,7 @@ export class Game {
       spectating: out ? (this.spectateTarget()?.name ?? null) : null,
       hurt: this.hurt && now - this.hurt.at < 1200 ? this.hurt : null,
       elimBanner: this.elimBanner && now - this.elimBanner.at < 3000 ? this.elimBanner : null,
+      notice: this.notice && now - this.notice.at < 4500 ? this.notice : null,
       result: this.result,
       rewards: this.rewards,
       me: this.net.id,

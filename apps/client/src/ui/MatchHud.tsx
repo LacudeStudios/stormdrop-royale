@@ -46,6 +46,9 @@ export function MatchHud({ m, onLeave }: { m: MatchHudData; onLeave: () => void 
       {c.hitmarker > 0 && performance.now() - c.hitmarker < 180 && (
         <div className={`hitmarker ${c.headshot ? 'head' : ''}`}><i /><i /><i /><i /></div>
       )}
+      {m.notice && (
+        <div className="notice-banner" key={m.notice.at}><strong>{m.notice.text}</strong><small>{m.notice.sub}</small></div>
+      )}
       {m.elimBanner && (
         <div className="elim-banner" key={m.elimBanner.at}><small>Eliminated</small><strong>{m.elimBanner.name}</strong></div>
       )}

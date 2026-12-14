@@ -258,6 +258,14 @@ class SoundEngine {
   }
 
   /** Our bullet landed (headshots ding higher). */
+  /** Supply drop announced: a rising three-note horn. */
+  supply(): void {
+    const o = this.out(undefined, 0, 0.6);
+    if (!o) return;
+    const t = this.ctx!.currentTime + 0.02;
+    [523, 659, 784].forEach((f, i) => this.tone(o.node, t + i * 0.13, 0.28, 'sawtooth', f, f, 0.18, 0.01));
+  }
+
   hitmarker(head: boolean): void {
     if (this.throttle('hm', 0.04)) return;
     const o = this.out(undefined, 0, 0.45);

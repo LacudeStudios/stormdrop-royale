@@ -81,7 +81,29 @@ export function generateLoot(map: GameMap, seed: number): LootSpawn[] {
 
 // ---------------------------------------------------------------- Chests
 
-export interface ChestSpawn { id: number; x: number; y: number; z: number; yaw: number }
+export interface ChestSpawn {
+  id: number; x: number; y: number; z: number; yaw: number;
+  /** Supply drop: falls from the sky and holds better loot. */
+  supply?: boolean;
+  /** Match time the supply drop touches down (it cannot be opened before). */
+  landAt?: number;
+}
+
+/** Supply drops: epic and legendary guns only, plenty of ammo, a big shield and materials. */
+const SUPPLY_WEAPONS: [WeaponId, number][] = [['lmg', 22], ['dmr', 22], ['handcannon', 18], ['sniper', 18], ['tactical', 20]];
+
+export function rollSupply(rng: Rng): LootKind[] {
+  const w = weighted(rng, SUPPLY_WEAPONS);
+  const ammo = WEAPONS[w].ammo;
+  return [
+    { item: w, count: 1 },
+    { ammo, count: AMMO_BOX[ammo] * 3 },
+    { item: 'shield_big', count: 1 },
+    { item: rng.next() < 0.5 ? 'medkit' : 'shield_small', count: rng.next() < 0.5 ? 1 : 3 },
+    { material: 'wood', count: 60 },
+    { material: 'metal', count: 40 },
+  ];
+}
 
 /** Chests hold better guns than the floor: no pistols, more rifles and snipers. */
 const CHEST_WEAPONS: [WeaponId, number][] = [['smg', 24], ['ar', 30], ['shotgun', 28], ['sniper', 12], ['pistol', 6]];

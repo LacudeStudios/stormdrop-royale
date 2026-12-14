@@ -364,3 +364,28 @@ Same island layout; all art rebuilt in Blender with scripts in `tools/blender/`.
     hidden, so their parts are no longer recalculated every frame.
   GPU cost was not measured separately: the test browser caps or throttles the frame rate.
 
+### Update: bus fix, graphics, UI, supply drops
+
+* **Bus fix.** The downloaded bus's wheels kept stale positions after import (one floated beside
+  the bus). The build script now refreshes the scene before measuring. Seen fixed in a match.
+* **Graphics.**
+  * Brighter, clearer world: more sky and bounce light, a stronger sun, half the haze, slightly
+    higher exposure, and sharper shadows on medium (3072 shadow map).
+  * A visible sun disc with a halo, plus a lens flare on medium and high.
+  * Bloom on medium and high; sun light shafts (god rays) on high.
+  * Seen in the browser on high. The flare's cost was not measured separately.
+* **UI.**
+  * Panels have lit top edges and coloured header strips, and slide in.
+  * The top bar has animated tab underlines.
+  * The Play and yellow buttons have a lit gradient, a moving sheen and a breathing glow.
+  * Mode cards lift on hover; inputs have focus rings.
+  * HUD health and shield bars are segmented.
+* **Supply drops (new).**
+  * During the battle a crate parachutes into the next safe circle: first at 75 s, then every
+    70 s, up to six per match.
+  * It can only be opened after it lands, and holds an epic or legendary gun, triple ammo, a big
+    shield, a heal and 100 materials.
+  * A notice with a horn sound says where it is falling.
+  * The server decides everything. Covered by a unit test; the crate, canopy, beam and notice
+    were seen in the browser.
+
