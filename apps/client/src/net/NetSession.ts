@@ -9,7 +9,7 @@ import {
 export interface RemoteSnapshot {
   x: number; y: number; z: number; facing: number; mode: string; crouch: boolean;
   name: string; connected: boolean; bot: boolean;
-  team: number; alive: boolean; health: number; shield: number; held: string; look: string; swings: number; emote: string; emotes: number; downed?: boolean;
+  team: number; alive: boolean; health: number; shield: number; held: string; look: string; swings: number; emote: string; emotes: number; downed?: boolean; bus?: boolean;
 }
 
 export interface Snapshot { t: number; players: Map<string, RemoteSnapshot> }
@@ -258,7 +258,7 @@ export class NetSession {
       players.set(id, {
         x: p.x, y: p.y, z: p.z, facing: p.facing, mode: p.mode, crouch: p.crouch,
         name: p.name, connected: p.connected, bot: p.bot,
-        team: p.team, alive: p.alive, health: p.health, shield: p.shield, held: p.held, look: p.look, swings: p.swings, emote: p.emote, emotes: p.emotes, downed: p.downed,
+        team: p.team, alive: p.alive, health: p.health, shield: p.shield, held: p.held, look: p.look, swings: p.swings, emote: p.emote, emotes: p.emotes, downed: p.downed, bus: p.bus,
       });
     });
     this.snapshots.push({ t: performance.now(), players });

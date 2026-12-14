@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { STORM_GRACE } from '@stormdrop/shared';
 
 export interface StormInfo { cx: number; cz: number; r: number; nx: number; nz: number; nr: number; stage: string; remaining: number; dps: number; phase: number }
 
@@ -60,16 +61,26 @@ export class StormView {
     this.group.add(this.wall);
   }
 
+  /** How fast the circle is moving (per second), measured between server updates. */
+  private vel = { r: 0, x: 0, z: 0 };
+  private infoAt = 0;
+
   set(info: StormInfo): void {
+    const now = performance.now() / 1000;
     if (!this.info) {
       this.r = info.r; this.cx = info.cx; this.cz = info.cz;
-    }
+    } else if (info.r !== this.info.r || info.cx !== this.info.cx || info.cz !== this.info.cz) {
+      const dt = Math.max(0.03, now - this.infoAt);
+      this.vel = { r: (info.r - this.info.r) / dt, x: (info.cx - this.info.cx) / dt, z: (info.cz - this.info.cz) / dt };
+      if (info.stage !== 'shrink') this.vel = { r: 0, x: 0, z: 0 };
+    } else if (info.stage !== 'shrink') this.vel = { r: 0, x: 0, z: 0 };
+    if (!this.info || info.r !== this.info.r || info.cx !== this.info.cx || info.cz !== this.info.cz) this.infoAt = now;
     this.info = { ...info };
   }
 
-  /** Is a point inside the storm (outside the safe zone)? */
+  /** Is a point inside the storm (outside the safe zone)? Same grace margin as the server. */
   outside(x: number, z: number): boolean {
-    return this.info !== null && Math.hypot(x - this.cx, z - this.cz) > this.r;
+    return this.info !== null && Math.hypot(x - this.cx, z - this.cz) > this.r + STORM_GRACE;
   }
 
   get current() {
@@ -80,11 +91,14 @@ export class StormView {
     this.uniforms.time.value += dt;
     const s = this.info;
     if (!s) return;
-    // Ease toward the latest server circle (updates arrive 20x/s).
-    const k = Math.min(1, dt * 8);
-    this.r += (s.r - this.r) * k;
-    this.cx += (s.cx - this.cx) * k;
-    this.cz += (s.cz - this.cz) * k;
+    // Where the circle is *now*: the last server circle carried forward at its measured
+    // speed (it moves steadily while shrinking), so the wall doesn't trail the real edge.
+    const ahead = Math.min(0.5, performance.now() / 1000 - this.infoAt);
+    const tr = s.r + this.vel.r * ahead, tx = s.cx + this.vel.x * ahead, tz = s.cz + this.vel.z * ahead;
+    const k = Math.min(1, dt * 20);
+    this.r += (tr - this.r) * k;
+    this.cx += (tx - this.cx) * k;
+    this.cz += (tz - this.cz) * k;
     this.wall.position.set(this.cx, -20, this.cz);
     this.wall.scale.set(Math.max(this.r, 0.5), 260, Math.max(this.r, 0.5));
   }

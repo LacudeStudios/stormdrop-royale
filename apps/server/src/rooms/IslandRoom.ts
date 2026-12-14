@@ -5,7 +5,7 @@ import {
   type MatchEvent, type MatchPlayer, type SelfUpdate,
 } from '@stormdrop/shared';
 import type { Accounts } from '../accounts/Accounts.ts';
-import { IslandState, ChestState, PickupState, PieceState, PlayerState, StormStateSchema } from './state.ts';
+import { IslandState, BusState, ChestState, PickupState, PieceState, PlayerState, StormStateSchema } from './state.ts';
 
 export interface IslandOptions {
   dev?: boolean;
@@ -70,6 +70,7 @@ export class IslandRoom extends Room<{ state: IslandState }> {
     this.patchRate = PATCH_MS;
     this.state.mode = options.mode ?? 'solo';
     this.state.storm = new StormStateSchema();
+    this.state.bus = new BusState();
     this.bots = new BotDirector(this.match, this.match.seed);
     if (options.matchmade) {
       // Only the queue puts people in here (by seat reservation).
@@ -204,7 +205,24 @@ export class IslandRoom extends Room<{ state: IslandState }> {
     console.log(`[room ${this.roomId}] ${name} left (${this.clients.length}/${this.maxClients})`);
   }
 
+  /** Server load: time spent in update(), averaged and peak, logged every 10 s. */
+  readonly perf = { sum: 0, n: 0, max: 0, lastLog: Date.now() };
+
   private update(ms: number): void {
+    const t0 = performance.now();
+    this.updateInner(ms);
+    const dt = performance.now() - t0;
+    const pf = this.perf;
+    pf.sum += dt; pf.n++; pf.max = Math.max(pf.max, dt);
+    if (Date.now() - pf.lastLog > 10_000) {
+      const players = [...this.match.players.values()];
+      console.log(`[room ${this.roomId}] update avg ${(pf.sum / pf.n).toFixed(2)} ms, max ${pf.max.toFixed(1)} ms (budget 16.7) · ${players.filter((p) => p.alive).length} alive, ${this.clients.length} connected, phase ${this.match.phase}`);
+      pf.sum = pf.n = pf.max = 0;
+      pf.lastLog = Date.now();
+    }
+  }
+
+  private updateInner(ms: number): void {
     this.acc += Math.min(ms, 250) / 1000;
     while (this.acc >= SIM_DT) {
       this.beforeTick();
@@ -243,6 +261,7 @@ export class IslandRoom extends Room<{ state: IslandState }> {
       ps.held = p.selected >= 0 ? (p.slots[p.selected]?.id ?? 'pickaxe') : 'pickaxe';
       ps.swings = p.swings & 255;
       ps.downed = p.downed;
+      ps.bus = p.inBus;
       ps.revive = p.downed ? Math.round((this.match.reviveProgress(p.id) ?? 0) * 100) : 0;
     }
   }
@@ -253,6 +272,11 @@ export class IslandRoom extends Room<{ state: IslandState }> {
     this.state.startsIn = m.phase === 'warmup' && m.warmupEnd !== null && Number.isFinite(m.warmupEnd)
       ? Math.max(0, Math.ceil(m.warmupEnd - m.time)) : 0;
     this.state.alive = [...m.players.values()].filter((p) => p.alive).length;
+    if (m.bus) {
+      const b = this.state.bus;
+      b.ax = m.bus.ax; b.az = m.bus.az; b.bx = m.bus.bx; b.bz = m.bus.bz; b.y = m.bus.y;
+      b.t = m.busProgress();
+    }
     const st = m.stormState();
     const s = this.state.storm;
     s.cx = st.current.x; s.cz = st.current.z; s.r = st.current.r;
@@ -272,7 +296,7 @@ export class IslandRoom extends Room<{ state: IslandState }> {
       const s = p.state;
       const msg: SelfUpdate = {
         ack: p.ack,
-        s: [s.x, s.y, s.z, s.vx, s.vy, s.vz, s.airTime, (s.grounded ? 1 : 0) | (s.crouching ? 2 : 0)],
+        s: [s.x, s.y, s.z, s.vx, s.vy, s.vz, s.airTime, (s.grounded ? 1 : 0) | (s.crouching ? 2 : 0) | (s.dive << 2)],
         mat: [p.materials.wood, p.materials.stone, p.materials.metal],
         hp: [Math.ceil(p.health), Math.ceil(p.shield)],
         inv: p.slots.map((st) => (st ? [st.id, st.count, st.mag] : null)),

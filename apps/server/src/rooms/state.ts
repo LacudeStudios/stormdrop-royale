@@ -31,6 +31,8 @@ export const PlayerState = schema({
   /** Knocked down (team modes), and how far a teammate's revive has got (0-100). */
   downed: t.boolean().default(false),
   revive: t.uint8().default(0),
+  /** Riding the bus (hidden; the bus is drawn instead). */
+  bus: t.boolean().default(false),
 }, 'PlayerState');
 export type PlayerState = SchemaType<typeof PlayerState>;
 
@@ -79,6 +81,12 @@ export const StormStateSchema = schema({
   dps: t.uint8(),
 }, 'StormState');
 
+/** The bus route and how far along it is (t 0..1, above 1 = gone). */
+export const BusState = schema({
+  ax: t.float32(), az: t.float32(), bx: t.float32(), bz: t.float32(), y: t.float32(),
+  t: t.float32().default(2),
+}, 'BusState');
+
 export const IslandState = schema({
   /** 'warmup' | 'battle' | 'ended' */
   phase: t.string().default('warmup'),
@@ -87,6 +95,7 @@ export const IslandState = schema({
   mode: t.string().default('solo'),
   alive: t.uint8(),
   storm: t.ref(StormStateSchema),
+  bus: t.ref(BusState),
   pickups: t.map(PickupState),
   chests: t.map(ChestState),
   players: t.map(PlayerState),

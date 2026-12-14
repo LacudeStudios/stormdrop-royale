@@ -15,6 +15,7 @@ import type { FeedMessage, MatchResultMessage, RewardsMessage } from '../net/Net
 import { CombatController, type CombatHud } from './combat/CombatController.ts';
 import { Effects } from './combat/Effects.ts';
 import { PickupView } from './combat/PickupView.ts';
+import { BusView } from './combat/BusView.ts';
 import { StormView, type StormInfo } from './combat/StormView.ts';
 import { CharacterModel } from './CharacterModel.ts';
 import { Input } from './Input.ts';
@@ -52,6 +53,8 @@ export interface MatchHud {
   mode: string;
   storm: StormInfo | null;
   inStorm: boolean;
+  /** On the bus: show the jump prompt. */
+  inBus: boolean;
   combat: CombatHud;
   feed: (FeedMessage & { at: number; mine: boolean })[];
   /** Name of who we're watching once out. */
@@ -236,7 +239,7 @@ export class Game {
         const h = this.combat?.holding;
         if (h && isWeapon(h)) sound.shot(h);
       };
-      this.scene.add(this.remotes.group, this.effects.group, this.pickups.group, this.storm.group);
+      this.scene.add(this.remotes.group, this.effects.group, this.pickups.group, this.storm.group, this.bus.group);
     }
 
     // A random default look; online, the server's pick for us replaces it (see syncLook).
@@ -426,10 +429,15 @@ export class Game {
 
     const out = this.combat?.self && !this.combat.self.alive;
     const watch = out ? this.spectateTarget() : null;
-    if (watch) this.cam.update(new THREE.Vector3(watch.x, watch.y, watch.z), false, dt, this.world);
+    if (this.inBus && this.bus.group.visible) {
+      const d = this.cam.distance;
+      this.cam.distance = 30;
+      this.cam.update(this.busCamTarget.copy(this.bus.group.position).setY(this.bus.group.position.y - 4), false, dt, this.world);
+      this.cam.distance = d;
+    } else if (watch) this.cam.update(new THREE.Vector3(watch.x, watch.y, watch.z), false, dt, this.world);
     else this.cam.update(this.renderPos, s.crouching, dt, this.world);
     // In tight spaces the camera can end up inside the character: hide it rather than fill the screen.
-    this.character.root.visible = !out && this.cam.boomLength > 1.0;
+    this.character.root.visible = !out && !this.inBus && this.cam.boomLength > 1.0;
     this.character.shadow.visible = !out && !this.quality.shadows;
     if (this.showcase) this.updateShowcase(dt);
 
@@ -502,6 +510,8 @@ export class Game {
     const st = room.state?.storm;
     if (st) this.storm!.set({ cx: st.cx, cz: st.cz, r: st.r, nx: st.nx, nz: st.nz, nr: st.nr, stage: st.stage, remaining: st.remaining, dps: st.dps, phase: st.phase });
     this.storm!.update(dt);
+    this.bus.update(dt, room.state?.bus);
+    this.inBus = !!(room.state?.players?.get(room.sessionId) as { bus?: boolean } | undefined)?.bus;
     this.effects!.update(dt, this.camera);
     this.remotes!.myTeam = room.state?.players?.get(net.id)?.team ?? -1;
   }
@@ -540,13 +550,17 @@ export class Game {
    * it hasn't processed yet. With the same simulation on both sides this is normally a
    * no-op; after a disagreement (lag, someone else's wall) the difference is eased out.
    */
+  private readonly bus = new BusView();
+  private readonly busCamTarget = new THREE.Vector3();
+  inBus = false;
+
   private reconcile(m: SelfUpdate): void {
     this.builder.setMaterials({ wood: m.mat[0], stone: m.mat[1], metal: m.mat[2] });
     while (this.pending.length && this.pending[0].seq <= m.ack) this.pending.shift();
     const before = { x: this.state.x, y: this.state.y, z: this.state.z };
     const [x, y, z, vx, vy, vz, airTime, flags] = m.s;
     const s = this.state;
-    Object.assign(s, { x, y, z, vx, vy, vz, airTime, grounded: (flags & 1) !== 0, crouching: (flags & 2) !== 0 });
+    Object.assign(s, { x, y, z, vx, vy, vz, airTime, grounded: (flags & 1) !== 0, crouching: (flags & 2) !== 0, dive: (flags >> 2) & 3 });
     for (const { input } of this.pending) stepCharacter(s, input, SIM_DT, this.world);
     const err = Math.hypot(before.x - s.x, before.y - s.y, before.z - s.z);
     const shift = { x: s.x - before.x, y: s.y - before.y, z: s.z - before.z };
@@ -613,7 +627,8 @@ export class Game {
       alive: st?.alive ?? 0,
       mode: st?.mode ?? 'solo',
       storm,
-      inStorm: (st?.phase === 'battle') && !out && this.storm!.outside(this.state.x, this.state.z),
+      inStorm: (st?.phase === 'battle') && !out && !this.inBus && this.storm!.outside(this.state.x, this.state.z),
+      inBus: this.inBus,
       combat: this.combat.hud(),
       feed: this.feed.slice(),
       spectating: out ? (this.spectateTarget()?.name ?? null) : null,

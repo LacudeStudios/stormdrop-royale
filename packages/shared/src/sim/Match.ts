@@ -1,4 +1,4 @@
-import { PLAYER, SIM_DT, WATER_LEVEL } from '../constants.ts';
+import { PLAY_BOUNDS, PLAYER, SIM_DT, WATER_LEVEL } from '../constants.ts';
 import { aabb, rayAabb, type AABB } from '../math/aabb.ts';
 import { Rng } from '../math/rng.ts';
 import { BUILD_MATERIALS, BUILD } from '../building/pieces.ts';
@@ -20,7 +20,7 @@ import {
   PICKUP_RANGE, WEAPONS, type AmmoType, type ItemStack, type LootKind, type WeaponId,
 } from '../combat/items.ts';
 import { generateChests, generateLoot, rollChest, type ChestSpawn } from '../combat/loot.ts';
-import { insideCircle, Storm, type StormState } from '../combat/storm.ts';
+import { Storm, STORM_GRACE, type StormState } from '../combat/storm.ts';
 
 export type MatchPhase = 'warmup' | 'battle' | 'ended';
 
@@ -42,6 +42,10 @@ export interface HistoryEntry { t: number; x: number; y: number; z: number; crou
 
 export interface MatchPlayer {
   readonly id: string;
+  /** Riding the bus at the start of the battle (Space to jump out). */
+  inBus: boolean;
+  /** Where this player's team was meant to land (bots aim for it). */
+  dropTarget?: { x: number; z: number };
   /** Small number used as the owner of built pieces and in compact messages. */
   readonly num: number;
   name: string;
@@ -100,6 +104,7 @@ export type MatchEvent =
   | { type: 'knock'; victim: string; attacker: string | null; cause: WeaponId | 'pickaxe' | 'storm' | 'left' }
   | { type: 'revive'; target: string; by: string }
   | { type: 'chest'; id: number; by: string }
+  | { type: 'jump'; id: string }
   | { type: 'pickup'; added?: Pickup; removed?: number }
   | { type: 'phase'; phase: MatchPhase }
   | { type: 'over'; winnerTeam: number | null };
@@ -111,6 +116,9 @@ export interface MatchOptions {
   /** Seconds of warm-up before the battle; null = wait for `startBattle()`. */
   warmupSeconds?: number | null;
 }
+
+/** Bus over the island at the start of the battle. */
+export const BUS = { height: 140, speed: 32 } as const;
 
 /** How far back a shooter's view of others may be rewound (ms). */
 export const MAX_LAG_COMP_MS = 350;
@@ -200,7 +208,7 @@ export class Match {
     const sp = findSafeSpot(this.map.spawn.x + Math.cos(a) * r, this.map.spawn.z + Math.sin(a) * r, this.world);
     const num = this.nextNum++;
     const p: MatchPlayer = {
-      id, num, name, team: opts.team ?? num, state: createCharacter(sp.x, sp.y, sp.z), ack: 0, facing: 0,
+      id, num, name, team: opts.team ?? num, state: createCharacter(sp.x, sp.y, sp.z), ack: 0, facing: 0, inBus: false,
       lastInput: EMPTY_INPUT, materials: emptyMaterials(), connected: true, isBot: !!opts.bot,
       queue: [], tokens: 0, nextPlaceAt: 0, nextSwingAt: 0,
       alive: true, health: MAX_HEALTH, shield: 0, slots: new Array(INVENTORY_SLOTS).fill(null),
@@ -242,13 +250,14 @@ export class Match {
   /** One fixed server tick. */
   tick(dt = SIM_DT): void {
     this.time += dt;
-    if (this.phase === 'warmup' && this.warmupEnd !== null && this.time >= this.warmupEnd && this.players.size > 0) this.startBattle();
+    if (this.phase === 'warmup' && this.warmupEnd !== null && this.time >= this.warmupEnd && this.players.size > 0) this.startBattle(true);
 
     for (const p of this.players.values()) {
       if (!p.alive) {
         p.queue.length = 0;
         continue;
       }
+      if (p.inBus) { this.rideBus(p); continue; }
       this.stepPlayer(p, dt);
       this.recordHistory(p);
       if (p.downed) {
@@ -337,11 +346,19 @@ export class Match {
   // ------------------------------------------------------------------ battle flow
 
   /** End warm-up: everyone is placed around the island with nothing, the storm starts. */
-  startBattle(): void {
+  /** Start the fight. `bus`: everyone boards the bus (real matches); without it, players land straight on their drop spots (tests). */
+  startBattle(bus = false): void {
     if (this.phase !== 'warmup') return;
     this.phase = 'battle';
     this.battleStart = this.time;
     this.events.push({ type: 'phase', phase: 'battle' });
+    // The bus: a straight line across the island through a random point near the middle.
+    if (bus) {
+    const ang = this.rng.next() * Math.PI * 2;
+    const cx = this.rng.range(-120, 120), cz = this.rng.range(-120, 120);
+    const L = PLAY_BOUNDS * 0.95;
+    this.bus = { ax: cx - Math.cos(ang) * L, az: cz - Math.sin(ang) * L, bx: cx + Math.cos(ang) * L, bz: cz + Math.sin(ang) * L, y: BUS.height, start: this.time, duration: (2 * L) / BUS.speed };
+    }
     // Teams drop together at spots spread over the island.
     const teams = new Map<number, MatchPlayer[]>();
     for (const p of this.players.values()) {
@@ -354,8 +371,16 @@ export class Match {
     for (const members of teams.values()) {
       const c = spots[t++];
       members.forEach((p, k) => {
-        const sp = findSafeSpot(c.x + (k % 2) * 2.5, c.z + Math.floor(k / 2) * 2.5, this.world);
-        p.state = createCharacter(sp.x, sp.y, sp.z);
+        // Everyone boards the bus; `c` is where bots will aim to land.
+        p.dropTarget = { x: c.x + (k % 2) * 2.5, z: c.z + Math.floor(k / 2) * 2.5 };
+        if (bus) {
+          const bp = this.busPos();
+          p.state = createCharacter(bp.x, bp.y, bp.z);
+          p.inBus = true;
+        } else {
+          const sp = findSafeSpot(p.dropTarget.x, p.dropTarget.z, this.world);
+          p.state = createCharacter(sp.x, sp.y, sp.z);
+        }
         p.queue.length = 0;
         p.alive = true;
         p.health = MAX_HEALTH;
@@ -372,6 +397,46 @@ export class Match {
       });
     }
     this.checkVictory();
+  }
+
+  /** The bus right now (null before the battle and once it has flown off). */
+  bus: { ax: number; az: number; bx: number; bz: number; y: number; start: number; duration: number } | null = null;
+
+  /** 0..1 along the bus route (above 1: finished). */
+  busProgress(): number {
+    return this.bus ? (this.time - this.bus.start) / this.bus.duration : 2;
+  }
+
+  busPos(): { x: number; y: number; z: number } {
+    const b = this.bus!;
+    const t = Math.min(1, Math.max(0, this.busProgress()));
+    return { x: b.ax + (b.bx - b.ax) * t, y: b.y, z: b.az + (b.bz - b.az) * t };
+  }
+
+  /** On the bus: ride along; Space (a jump input) or the end of the route drops you. */
+  private rideBus(p: MatchPlayer): void {
+    const wantsOut = p.queue.some((f) => (f[4] & 1) !== 0) || this.busProgress() >= 1;
+    const last = p.queue[p.queue.length - 1];
+    if (last) { p.ack = last[0]; p.facing = last[5]; }
+    p.queue.length = 0;
+    const bp = this.busPos();
+    p.state.x = bp.x; p.state.y = bp.y; p.state.z = bp.z;
+    p.state.vx = p.state.vy = p.state.vz = 0;
+    p.state.mode = 'fall';
+    if (wantsOut) this.jumpFromBus(p);
+  }
+
+  jumpFromBus(p: MatchPlayer): void {
+    if (!p.inBus) return;
+    const b = this.bus!;
+    const bp = this.busPos();
+    p.inBus = false;
+    p.state = createCharacter(bp.x, bp.y - 3, bp.z);
+    p.state.dive = 1;
+    const len = Math.hypot(b.bx - b.ax, b.bz - b.az) || 1;
+    p.state.vx = ((b.bx - b.ax) / len) * BUS.speed * 0.4;
+    p.state.vz = ((b.bz - b.az) / len) * BUS.speed * 0.4;
+    this.events.push({ type: 'jump', id: p.id });
   }
 
   private dropSpots(n: number): { x: number; z: number }[] {
@@ -398,7 +463,7 @@ export class Match {
   private stormDamage(): void {
     const st = this.stormState();
     for (const p of this.players.values()) {
-      if (!p.alive || insideCircle(st.current, p.state.x, p.state.z)) continue;
+      if (!p.alive || p.inBus || Math.hypot(p.state.x - st.current.x, p.state.z - st.current.z) <= st.current.r + STORM_GRACE) continue;
       // The storm ignores shields.
       p.health -= st.dps;
       this.events.push({ type: 'damage', target: p.id, attacker: null, amount: st.dps, head: false, shieldHit: false, x: p.state.x, y: p.state.y + 1, z: p.state.z });
@@ -536,6 +601,7 @@ export class Match {
 
   /** Walking over ammo or materials picks them up; items need E. */
   private autoPickup(p: MatchPlayer): void {
+    if (p.inBus) return;
     const s = p.state;
     for (const pk of this.pickups.values()) {
       if ('item' in pk.loot) continue;
@@ -562,6 +628,7 @@ export class Match {
     const p = this.players.get(id);
     if (!p || !p.alive) return null;
     if (p.downed) return 'You are knocked';
+    if (p.inBus) return 'Jump out of the bus first';
     const s = p.state;
     // A downed teammate close by comes before loot: start reviving them.
     const mate = this.downedMateNear(p);
@@ -630,7 +697,7 @@ export class Match {
    */
   requestDrop(id: string, what: unknown): void {
     const p = this.players.get(id);
-    if (!p || !p.alive || p.downed || this.phase === 'ended' || !what || typeof what !== 'object') return;
+    if (!p || !p.alive || p.downed || p.inBus || this.phase === 'ended' || !what || typeof what !== 'object') return;
     const w = what as { slot?: unknown; ammo?: unknown; material?: unknown };
     let loot: LootKind | null = null;
     if (typeof w.slot === 'number' && Number.isInteger(w.slot) && w.slot >= 0 && w.slot < INVENTORY_SLOTS) {
@@ -670,7 +737,7 @@ export class Match {
 
   requestEquip(id: string, slot: number): void {
     const p = this.players.get(id);
-    if (!p || !p.alive || p.downed || !Number.isInteger(slot) || slot < -1 || slot >= INVENTORY_SLOTS) return;
+    if (!p || !p.alive || p.downed || p.inBus || !Number.isInteger(slot) || slot < -1 || slot >= INVENTORY_SLOTS) return;
     if (slot >= 0 && !p.slots[slot]) return;
     if (p.selected !== slot) {
       p.selected = slot;
@@ -682,7 +749,7 @@ export class Match {
 
   requestReload(id: string): void {
     const p = this.players.get(id);
-    if (!p || !p.alive || p.downed || p.reloadUntil) return;
+    if (!p || !p.alive || p.downed || p.inBus || p.reloadUntil) return;
     const st = p.slots[p.selected];
     if (!st || !isWeapon(st.id)) return;
     const w = WEAPONS[st.id];
@@ -731,7 +798,7 @@ export class Match {
    */
   requestFire(id: string, aim: AimRay, lagMs = 0): HitReport | null {
     const p = this.players.get(id);
-    if (!p || !p.alive || p.downed || this.time < p.nextFireAt) return null;
+    if (!p || !p.alive || p.downed || p.inBus || this.time < p.nextFireAt) return null;
     p.reviving = null;
     const st = p.slots[p.selected];
     if (!st) return null;
@@ -826,7 +893,7 @@ export class Match {
   }
 
   private applyDamage(q: MatchPlayer, attacker: MatchPlayer | null, amount: number, head: boolean, cause: WeaponId | 'pickaxe', at: [number, number, number]): void {
-    if (!q.alive || amount <= 0) return;
+    if (!q.alive || amount <= 0 || q.inBus) return;
     if (attacker && attacker.team === q.team && attacker !== q) return;
     q.reviving = null; // getting shot stops you reviving
     const shieldHit = q.shield > 0;
@@ -850,6 +917,7 @@ export class Match {
     if (!p) return 'Not in match';
     if (!p.alive) return 'You are out';
     if (p.downed) return 'You are knocked';
+    if (p.inBus) return 'Jump out of the bus first';
     p.reviving = null;
     if (this.time < p.nextPlaceAt) return 'Too fast';
     const s = p.state;
@@ -878,7 +946,7 @@ export class Match {
   /** A pickaxe swing along the player's aim ray: players, structures, then the map. */
   requestSwing(id: string, aim: AimRay): HitReport | null {
     const p = this.players.get(id);
-    if (!p || !p.alive || p.downed || this.time < p.nextSwingAt) return null;
+    if (!p || !p.alive || p.downed || p.inBus || this.time < p.nextSwingAt) return null;
     p.reviving = null;
     p.nextSwingAt = this.time + PICKAXE.interval * 0.9;
     p.swings++;
@@ -918,6 +986,7 @@ export class Match {
     if (c.op === 'respawn' || (c.op === 'teleport' && Number.isFinite(c.x) && Number.isFinite(c.z))) {
       const sp = findSafeSpot(c.op === 'respawn' ? this.map.spawn.x : c.x!, c.op === 'respawn' ? this.map.spawn.z : c.z!, this.world);
       p.state = createCharacter(sp.x, sp.y, sp.z);
+      p.inBus = false;
       p.history.length = 0;
     }
     if (c.op === 'arm') {
@@ -930,7 +999,7 @@ export class Match {
       for (const a of AMMO_TYPES) p.ammo[a] = AMMO_MAX[a];
       p.selected = 0;
     }
-    if (c.op === 'start') this.startBattle();
+    if (c.op === 'start') this.startBattle(true);
     // Test helper: take damage (to try being knocked).
     if (c.op === 'hurt') this.applyDamage(p, null, Number(c.amount) || 50, false, 'ar', [p.state.x, p.state.y + 1, p.state.z]);
     // Test helper: knock out every other team (each credited to the caller), ending the match.

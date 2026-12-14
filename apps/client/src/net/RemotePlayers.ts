@@ -112,7 +112,7 @@ export class RemotePlayers {
       m.setDowned(!!now.downed);
       const showing = now.alive || performance.now() - r.deadAt < 3000;
       const onScreen = showing && dist < 260 && this.frustum.intersectsSphere(this.sphere);
-      m.root.visible = onScreen;
+      m.root.visible = onScreen && !now.bus;
       m.shadow.visible = onScreen && !this.shadows && dist < 60;
       m.setCastShadow(this.shadows && dist < 40);
       if (onScreen) {
@@ -134,7 +134,12 @@ export class RemotePlayers {
       const text = now.connected ? now.name : `${now.name} (reconnecting)`;
       if (`${mate}|${text}` !== r.labelText) this.setLabel(r, text, mate);
       r.label.position.set(x, y + (pb.crouch ? 1.55 : 2.15), z);
-      r.label.visible = now.alive && (mate || dist < 40);
+      r.label.visible = now.alive && !now.bus && (mate || dist < 40);
+      // Teammates: the tag grows with distance so it stays readable across the map
+      // (sprites shrink with distance; this keeps a minimum on-screen size).
+      const grow = mate ? Math.max(1, dist / 18) : 1;
+      r.label.scale.set(1.6 * grow, 0.3 * grow, 1);
+      if (mate) r.label.position.y += (grow - 1) * 0.25;
       (r.label.material as THREE.SpriteMaterial).opacity = now.connected ? 1 : 0.5;
     }
   }

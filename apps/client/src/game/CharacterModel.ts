@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeGlider } from './combat/BusView.ts';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { HAIR_COLORS, HAIR_STYLES, OUTFITS, SKIN_TONES, type Look, type MovementMode } from '@stormdrop/shared';
 import type { CharacterAsset } from './assets.ts';
@@ -293,6 +294,8 @@ export class CharacterModel {
       this.emoting = null;
     }
     switch (mode) {
+      case 'dive':
+      case 'glide': return 'fall';
       case 'jump': return 'jump';
       case 'fall': return 'fall';
       case 'crouch':
@@ -304,7 +307,12 @@ export class CharacterModel {
     }
   }
 
+  /** Glider wing (created on first glide). */
+  private glider: THREE.Object3D | null = null;
+
   update(dt: number, mode: MovementMode, speed: number, groundY: number): void {
+    if (mode === 'glide' && !this.glider) { this.glider = makeGlider(); this.root.add(this.glider); }
+    if (this.glider) this.glider.visible = mode === 'glide';
     const next = this.clipFor(mode, speed);
     if (next !== this.current) {
       const from = this.base.get(this.current);

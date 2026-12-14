@@ -15,6 +15,8 @@ const MODE_LABEL: Record<HudSnapshot['mode'], string> = {
   jump: 'Jumping',
   fall: 'Falling',
   wade: 'Wading',
+  dive: 'Skydiving',
+  glide: 'Gliding',
 };
 
 export function HUD({ hud, map, onLeave, game }: { hud: HudSnapshot; map: GameMap; onLeave: () => void; game: Game }) {

@@ -114,6 +114,22 @@ export class BotDirector {
         continue;
       }
       if (m.phase !== 'battle') continue;
+      // On the bus: jump once it passes close to where the team means to land.
+      if (p.inBus) {
+        const t = p.dropTarget ?? { x: 0, z: 0 };
+        const bp = m.busPos();
+        if (Math.hypot(bp.x - t.x, bp.z - t.z) < 90 + this.rng() * 30 || m.busProgress() > 0.92) bot.jump = true;
+        this.send(bot, p, 0, 0, 0, false, 0);
+        continue;
+      }
+      // Skydiving: steer for the landing spot.
+      if (p.state.dive > 0) {
+        const t = p.dropTarget ?? { x: p.state.x, z: p.state.z };
+        const dx = t.x - p.state.x, dz = t.z - p.state.z;
+        const yaw = Math.atan2(-dx, -dz);
+        this.send(bot, p, Math.hypot(dx, dz) > 6 ? 1 : 0, 0, yaw, false, yaw);
+        continue;
+      }
       if (m.time >= bot.thinkAt) {
         bot.thinkAt = m.time + 0.18 + this.rng() * 0.08;
         this.think(bot, p);

@@ -39,10 +39,25 @@ export interface CharacterState {
   /** Seconds since the character last stood on something. */
   airTime: number;
   mode: MovementMode;
+  /** Dropping in from the bus: 0 on foot, 1 skydiving, 2 gliding (opens itself near the ground). */
+  dive: number;
 }
 
+/** Skydive and glider tuning (m, m/s). */
+export const DIVE = {
+  /** Free fall: fast down, steer across the island. */
+  fallSpeed: 28,
+  /** Holding forward dives steeper and faster. */
+  diveSpeed: 40,
+  airSpeed: 18,
+  /** The glider opens this high above the ground. */
+  glideHeight: 32,
+  glideFall: 6.5,
+  glideSpeed: 12,
+} as const;
+
 export function createCharacter(x: number, y: number, z: number): CharacterState {
-  return { x, y, z, vx: 0, vy: 0, vz: 0, grounded: false, crouching: false, airTime: 0, mode: 'fall' };
+  return { x, y, z, vx: 0, vy: 0, vz: 0, grounded: false, crouching: false, airTime: 0, mode: 'fall', dive: 0 };
 }
 
 export const EMPTY_INPUT: MoveInput = { forward: 0, right: 0, yaw: 0, jump: false, sprint: false, crouch: false };
@@ -65,6 +80,10 @@ export function characterBox(x: number, y: number, z: number, height: number): A
  * validate (and correct) client movement.
  */
 export function stepCharacter(s: CharacterState, input: MoveInput, dt: number, world: CollisionWorld): void {
+  if (s.dive > 0) {
+    stepDive(s, input, dt, world);
+    return;
+  }
   const wasGrounded = s.grounded;
 
   // --- Crouch (can only stand up if there is headroom) ---
@@ -156,6 +175,57 @@ export function stepCharacter(s: CharacterState, input: MoveInput, dt: number, w
 
   s.airTime = s.grounded ? 0 : s.airTime + dt;
   s.mode = resolveMode(s, moving, input, inWater);
+}
+
+/** Skydiving / gliding: steer with the movement keys, land on anything solid. */
+function stepDive(s: CharacterState, input: MoveInput, dt: number, world: CollisionWorld): void {
+  s.crouching = false;
+  const ground = world.terrain.heightAt(s.x, s.z);
+  if (s.dive === 1 && s.y - ground < DIVE.glideHeight) s.dive = 2;
+  const glide = s.dive === 2;
+  let fwd = clamp(input.forward, -1, 1);
+  let right = clamp(input.right, -1, 1);
+  const len = Math.hypot(fwd, right);
+  if (len > 1) { fwd /= len; right /= len; }
+  const sin = Math.sin(input.yaw);
+  const cos = Math.cos(input.yaw);
+  const sp = glide ? DIVE.glideSpeed : DIVE.airSpeed;
+  const k = 1 - Math.exp(-(glide ? 2.5 : 1.8) * dt);
+  s.vx += ((-sin * fwd + cos * right) * sp - s.vx) * k;
+  s.vz += ((-cos * fwd - sin * right) * sp - s.vz) * k;
+  const down = glide ? DIVE.glideFall : fwd > 0.3 ? DIVE.diveSpeed : DIVE.fallSpeed;
+  s.vy += (-down - s.vy) * (1 - Math.exp(-3 * dt));
+  moveHorizontal(s, 'x', s.vx * dt, world);
+  moveHorizontal(s, 'z', s.vz * dt, world);
+  s.x = clamp(s.x, -PLAY_BOUNDS, PLAY_BOUNDS);
+  s.z = clamp(s.z, -PLAY_BOUNDS, PLAY_BOUNDS);
+  const prevY = s.y;
+  s.y += s.vy * dt;
+  // Land on a roof or the ground.
+  let landed = false;
+  const box = characterBox(s.x, s.y, s.z, PLAYER.standHeight);
+  world.grid.query(box, candidates);
+  for (let i = 0; i < candidates.length; i++) {
+    const c = world.grid.boxes[candidates[i]];
+    if (overlaps(box, c) && prevY >= c.maxY - 0.5) {
+      s.y = c.maxY;
+      landed = true;
+    }
+  }
+  const g = world.terrain.heightAt(s.x, s.z);
+  if (s.y <= g) { s.y = g; landed = true; }
+  s.airTime = landed ? 0 : s.airTime + dt;
+  if (landed) {
+    s.dive = 0;
+    s.vy = 0;
+    s.vx *= 0.3;
+    s.vz *= 0.3;
+    s.grounded = true;
+    s.mode = 'idle';
+  } else {
+    s.grounded = false;
+    s.mode = glide ? 'glide' : 'dive';
+  }
 }
 
 function moveHorizontal(s: CharacterState, axis: 'x' | 'z', delta: number, world: CollisionWorld): void {

@@ -88,6 +88,12 @@ export class Storm {
   }
 }
 
+/**
+ * You only take storm damage once you are this far past the wall (m): the wall players
+ * see is a little behind the server's (network delay), so standing right at it is safe.
+ */
+export const STORM_GRACE = 1.5;
+
 export function insideCircle(c: Circle, x: number, z: number): boolean {
   return Math.hypot(x - c.x, z - c.z) <= c.r;
 }

@@ -33,6 +33,7 @@ export function MatchHud({ m, onLeave }: { m: MatchHudData; onLeave: () => void 
       </div>
 
       {m.inStorm && <div className="storm-vignette" />}
+      {m.inBus && <div className="bus-prompt"><span className="key">SPACE</span> Jump from the bus</div>}
       {m.hurt && (
         Number.isNaN(m.hurt.angle)
           ? <div className="hurt-flash" key={m.hurt.at} />

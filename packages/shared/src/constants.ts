@@ -44,4 +44,4 @@ export const PLAYER = {
   airAccel: 2.5,
 } as const;
 
-export type MovementMode = 'idle' | 'run' | 'sprint' | 'crouch' | 'crouchWalk' | 'jump' | 'fall' | 'wade';
+export type MovementMode = 'idle' | 'run' | 'sprint' | 'crouch' | 'crouchWalk' | 'jump' | 'fall' | 'wade' | 'dive' | 'glide';
