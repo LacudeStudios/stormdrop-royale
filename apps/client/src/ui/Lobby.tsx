@@ -1,3 +1,4 @@
+import { usePortrait } from './portraits.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   COSMETIC, COSMETICS, PARTY_MAX, WRAP_IDS, encodeLook, levelFor, passTier,
@@ -177,7 +178,7 @@ export function Lobby({ onLineup, onPractice, quality, onQuality }: Props) {
         {tab === 'shop' && <ShopTab data={data} onProfile={updateProfile} onPreview={setPreview} say={say} />}
         {tab === 'locker' && <LockerTab profile={profile} onProfile={updateProfile} onPreview={setPreview} say={say} />}
         {tab === 'profile' && <CareerTab data={data} onChanged={reload} say={say} />}
-        {tab === 'settings' && <SettingsTab quality={quality} onQuality={onQuality} />}
+        {tab === 'settings' && <SettingsTab quality={quality} onQuality={onQuality} onProfile={updateProfile} say={say} />}
       </main>
     </div>
   );
@@ -564,9 +565,36 @@ function CareerTab({ data, onChanged, say }: { data: LobbyData; onChanged: () =>
 
 // --------------------------------------------------------------------------- Settings
 
-function SettingsTab({ quality, onQuality }: { quality: QualityLevel; onQuality: (q: QualityLevel) => void }) {
+function SettingsTab({ quality, onQuality, onProfile, say }: {
+  quality: QualityLevel; onQuality: (q: QualityLevel) => void; onProfile: (p: Profile) => void; say: (t: string) => void;
+}) {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const redeem = async () => {
+    if (!code.trim() || busy) return;
+    setBusy(true);
+    try {
+      const r = await api.redeem(code);
+      onProfile(r.profile);
+      setCode('');
+      say(`Code redeemed: +${r.bolts.toLocaleString()} Bolts!`);
+    } catch (e) {
+      say(e instanceof ApiError ? e.message : 'Could not redeem the code.');
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <section className="lobby-settings">
+      <div className="panel cut">
+        <h2>Redeem a code</h2>
+        <div className="join-code">
+          <input value={code} onChange={(e) => setCode(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void redeem(); }}
+            placeholder="XXXX-XXXX-XXXX" maxLength={80} spellCheck={false} autoComplete="off" />
+          <button className="mini" disabled={busy || !code.trim()} onClick={() => void redeem()}>{busy ? '…' : 'Redeem'}</button>
+        </div>
+        <p className="fine">Each code works once per account.</p>
+      </div>
       <div className="panel cut">
         <h2>Graphics</h2>
         <div className="segmented">
@@ -596,10 +624,11 @@ function lookFor(c: Cosmetic, p: Profile): string {
 const RARITY_COLOR: Record<string, string> = { common: '#8f9bb3', uncommon: '#4fd36b', rare: '#2fa8ff', epic: '#b25cff', legendary: '#ffb21a' };
 
 function ItemArt({ item }: { item: Cosmetic }) {
+  const pic = usePortrait(item.id);
   const glyph = item.kind === 'skin' ? '◆' : item.kind === 'emote' ? '♪' : '⛏';
   return (
-    <div className="art" style={{ ['--tint' as string]: item.color ?? RARITY_COLOR[item.rarity] }}>
-      <span>{glyph}</span>
+    <div className={`art ${pic ? 'has-pic' : ''}`} style={{ ['--tint' as string]: RARITY_COLOR[item.rarity] }}>
+      {pic ? <img src={pic} alt="" draggable={false} /> : <span>{glyph}</span>}
     </div>
   );
 }

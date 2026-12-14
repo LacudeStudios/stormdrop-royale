@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PASS_REWARDS, SEASON, dayNumber, shopFor, type MatchPerformance } from '@stormdrop/shared';
 import { Accounts, AccountError } from '../src/accounts/Accounts.ts';
@@ -7,14 +8,32 @@ const perf = (o: Partial<MatchPerformance> = {}): MatchPerformance => ({
   mode: 'solo', placement: 20, teams: 50, eliminations: 0, damage: 0, survived: 120, won: false, ...o,
 });
 
+const TEST_CODE = 'TEST-ONLY-CODE-1234-ABCD';
+
 describe('accounts, economy and progression (in-memory Postgres)', () => {
   let db: Db;
   let acc: Accounts;
   beforeAll(async () => {
     db = await openDb({ dir: null });
-    acc = new Accounts(db);
+    // A throwaway code for the tests (the real codes are only stored as fingerprints).
+    acc = new Accounts(db, [{ id: 'test', hash: createHash('sha256').update(TEST_CODE).digest('hex'), bolts: 10_000 }]);
   });
   afterAll(async () => { await db.close(); });
+
+  it('secret code: 10,000 Bolts once per account; wrong codes refused', async () => {
+    const g = await acc.createGuest('CodeTester');
+    const before = g.profile.bolts;
+    await expect(acc.redeem(g.profile.id, 'NOT-THE-CODE')).rejects.toThrow('not valid');
+    // Case and spaces don't matter.
+    const r = await acc.redeem(g.profile.id, ` ${TEST_CODE.toLowerCase()} `);
+    expect(r.bolts).toBe(10_000);
+    expect(r.profile.bolts).toBe(before + 10_000);
+    await expect(acc.redeem(g.profile.id, TEST_CODE)).rejects.toThrow('already used');
+    // Two at once still pay out only once.
+    const h = await acc.createGuest('CodeTester2');
+    const both = await Promise.allSettled([1, 2].map(() => acc.redeem(h.profile.id, TEST_CODE)));
+    expect(both.filter((x) => x.status === 'fulfilled')).toHaveLength(1);
+  });
 
   it('guest accounts, registering, logging in, tokens', async () => {
     const g = await acc.createGuest('Alice');

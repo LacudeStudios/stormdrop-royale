@@ -45,7 +45,7 @@ export function MatchHud({ m, onLeave }: { m: MatchHudData; onLeave: () => void 
         <div className="elim-banner" key={m.elimBanner.at}><small>Eliminated</small><strong>{m.elimBanner.name}</strong></div>
       )}
       {c.prompt && m.phase !== 'ended' && c.alive && (
-        <div className="pickup-prompt"><kbd>E</kbd>Pick up <b>{c.prompt}</b></div>
+        <div className="pickup-prompt"><kbd>E</kbd>Pick up <b style={c.promptColor ? { color: c.promptColor } : undefined}>{c.prompt}</b></div>
       )}
       {(c.reloading > 0 || c.using > 0) && (
         <div className="action-bar">

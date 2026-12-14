@@ -92,6 +92,8 @@ export function mountAccountApi(app: Application, accounts: Accounts, opts: { al
     res.json({ items: COSMETICS });
   });
   api.post('/shop/buy', auth, handle(async (req) => ({ profile: await accounts.buy(req.accountId, str(req.body?.item)) })));
+  // Same limiter as sign-in, so codes can't be guessed by hammering the endpoint.
+  api.post('/redeem', signIn, auth, handle(async (req) => accounts.redeem(req.accountId, str(req.body?.code).slice(0, 80))));
   api.post('/locker/equip', auth, handle(async (req) => ({
     profile: await accounts.equip(req.accountId, str(req.body?.slot) as 'skin', str(req.body?.item)),
   })));

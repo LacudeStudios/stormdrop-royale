@@ -101,13 +101,13 @@ export function passRewardsBetween(fromXp: number, toXp: number): PassReward[] {
 /** The UTC day number (the shop and daily challenges rotate at 00:00 UTC). */
 export const dayNumber = (ms = Date.now()) => Math.floor(ms / 86_400_000);
 
-/** Today's shop: 6 items picked from everything with a price, the same for every player. */
+/** Today's shop: 8 items picked from everything with a price, the same for every player. */
 export function shopFor(day: number): Cosmetic[] {
   const pool = COSMETICS.filter((c) => c.price !== undefined);
   const picks = shuffled(pool, day * 7919 + 17);
-  // Always at least two skins.
-  const skins = picks.filter((c) => c.kind === 'skin').slice(0, 2);
-  const rest = picks.filter((c) => !skins.includes(c)).slice(0, 4);
+  // Always at least three skins.
+  const skins = picks.filter((c) => c.kind === 'skin').slice(0, 3);
+  const rest = picks.filter((c) => !skins.includes(c)).slice(0, 5);
   return [...skins, ...rest];
 }
 

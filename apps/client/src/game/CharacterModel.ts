@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { HAIR_COLORS, HAIR_STYLES, OUTFITS, SKIN_TONES, type Look, type MovementMode } from '@stormdrop/shared';
 import type { CharacterAsset } from './assets.ts';
+import { applyWrap, wrapColor } from './wrap.ts';
 
 export type CharacterAssets = Record<Look['body'], CharacterAsset>;
 
@@ -177,6 +178,7 @@ export class CharacterModel {
       o.position.set(0.03, 0.1, -0.03);
     }
     o.scale.setScalar(1 / this.worldScale());
+    if (id === 'pickaxe') this.ownMaterials.push(...applyWrap(o, wrapColor(this.look.wrap)));
     o.traverse((c) => { c.frustumCulled = false; });
     this.hand.add(o);
     this.held = o;

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   CONSUMABLES, INTERP_DELAY_MS, isWeapon, ITEM_NAME, PICKUP_RANGE, WEAPONS,
-  type CharacterState, type ItemId, type SelfUpdate, type WeaponId,
+  type CharacterState, type ItemId, type SelfUpdate, type WeaponId, ITEM_RARITY, RARITY_COLORS,
 } from '@stormdrop/shared';
 import type { Input } from '../Input.ts';
 import type { NetSession } from '../../net/NetSession.ts';
@@ -24,6 +24,8 @@ export interface CombatHud {
   using: number;
   /** "E Pick up Striker AR" when something is in reach. */
   prompt: string | null;
+  /** Rarity colour of the item in the prompt. */
+  promptColor: string | null;
   elims: number;
   placement: number;
   ads: boolean;
@@ -45,6 +47,7 @@ export class CombatController {
   private headshot = false;
   private lastSentEquip = -1;
   private prompt: string | null = null;
+  private promptColor: string | null = null;
   /** Called when this player fires (drives the character's recoil animation). */
   onFire: (id: WeaponId) => void = () => {};
   /** Small upward camera kick from recoil (radians), eased out. */
@@ -129,13 +132,15 @@ export class CombatController {
 
     // What's in reach to pick up (same rule as the server, for the prompt).
     let best: string | null = null;
+    let bestCol: string | null = null;
     let bestD = PICKUP_RANGE;
     for (const pk of this.pickups.nearby(player.x, player.z, PICKUP_RANGE + 1)) {
       if (pk.kind !== 'item') continue;
       const d = Math.hypot(pk.x - player.x, (pk.y - player.y) * 0.6, pk.z - player.z);
-      if (d < bestD) { bestD = d; best = ITEM_NAME(pk.what as ItemId) + (pk.count > 1 ? ` ×${pk.count}` : ''); }
+      if (d < bestD) { bestD = d; best = ITEM_NAME(pk.what as ItemId) + (pk.count > 1 ? ` ×${pk.count}` : ''); bestCol = RARITY_COLORS[ITEM_RARITY[pk.what as ItemId]] ?? null; }
     }
     this.prompt = best;
+    this.promptColor = bestCol;
   }
 
   private fire(id: WeaponId, camPos: THREE.Vector3, camDir: THREE.Vector3, muzzle: THREE.Vector3): void {
@@ -178,6 +183,7 @@ export class CombatController {
       reloading: s?.reload ?? 0,
       using: s?.use ?? 0,
       prompt: this.prompt,
+      promptColor: this.promptColor,
       elims: s?.elims ?? 0,
       placement: s?.place ?? 0,
       ads: this.ads,

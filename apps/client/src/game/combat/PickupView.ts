@@ -1,15 +1,16 @@
 import * as THREE from 'three';
 import type { Room } from '@colyseus/sdk';
+import { ITEM_RARITY, RARITY_COLORS, type ItemId } from '@stormdrop/shared';
 
 export interface PickupInfo { id: string; kind: string; what: string; count: number; x: number; y: number; z: number }
 
-/** Glow colour by what it is (weapons by class, healing green, shields blue). */
-const GLOW: Record<string, number> = {
-  pistol: 0x9aa3ad, smg: 0x4cc96a, ar: 0x3d8bff, shotgun: 0xa45cff, sniper: 0xffb02e,
-  bandage: 0x6fe08a, medkit: 0x6fe08a, shield_small: 0x58b6ff, shield_big: 0x58b6ff,
+/** Glow colour: the item's rarity. */
+const glowFor = (what: string): number | undefined => {
+  const r = ITEM_RARITY[what as ItemId];
+  return r ? new THREE.Color(RARITY_COLORS[r]).getHex() : undefined;
 };
 
-interface Shown { info: PickupInfo; obj: THREE.Object3D; ring: THREE.Mesh | null }
+interface Shown { info: PickupInfo; obj: THREE.Object3D; ring: THREE.Mesh | null; beam: THREE.Mesh | null }
 
 /**
  * Loot lying on the floor, mirrored from the server's pickup list. Items float and turn
@@ -19,7 +20,23 @@ export class PickupView {
   readonly group = new THREE.Group();
   private readonly shown = new Map<string, Shown>();
   private readonly ringMats = new Map<number, THREE.MeshBasicMaterial>();
-  private readonly ringGeo = new THREE.RingGeometry(0.32, 0.42, 24).rotateX(-Math.PI / 2);
+  private readonly ringGeo = new THREE.RingGeometry(0.32, 0.46, 32).rotateX(-Math.PI / 2);
+  /** A soft column of light so loot is easy to spot from a distance. */
+  private readonly beamGeo = (() => {
+    const g = new THREE.CylinderGeometry(0.1, 0.2, 3.2, 12, 1, true).translate(0, 1.6, 0);
+    // Fade to nothing at the top (vertex alpha via colour, read by the shader below).
+    const pos = g.attributes.position;
+    const col = new Float32Array(pos.count * 3);
+    for (let i = 0; i < pos.count; i++) {
+      const f = 1 - pos.getY(i) / 3.2;
+      col.set([f, f, f], i * 3);
+    }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return g;
+  })();
+  private readonly beamMats = new Map<number, THREE.MeshBasicMaterial>();
+  /** Item meshes get a faint glow in their rarity colour (one material copy per colour and source). */
+  private readonly glowMats = new Map<string, THREE.Material>();
   private t = 0;
 
   constructor(private readonly items: Map<string, THREE.Object3D>) {
@@ -43,6 +60,7 @@ export class PickupView {
       if (seen.has(id)) continue;
       this.group.remove(s.obj);
       if (s.ring) this.group.remove(s.ring);
+      if (s.beam) this.group.remove(s.beam);
       this.shown.delete(id);
     }
   }
@@ -79,18 +97,42 @@ export class PickupView {
     // Weapons lie flat-ish and bigger so they read from a distance.
     this.group.add(holder);
     let ring: THREE.Mesh | null = null;
-    const glow = GLOW[info.what];
+    let beam: THREE.Mesh | null = null;
+    const glow = glowFor(info.what);
     if (info.kind === 'item' && glow !== undefined) {
       let mat = this.ringMats.get(glow);
       if (!mat) {
-        mat = new THREE.MeshBasicMaterial({ color: glow, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending });
+        mat = new THREE.MeshBasicMaterial({ color: glow, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
         this.ringMats.set(glow, mat);
       }
       ring = new THREE.Mesh(this.ringGeo, mat);
       ring.position.set(info.x, info.y + 0.03, info.z);
       this.group.add(ring);
+      let bm = this.beamMats.get(glow);
+      if (!bm) {
+        bm = new THREE.MeshBasicMaterial({ color: glow, vertexColors: true, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false });
+        this.beamMats.set(glow, bm);
+      }
+      beam = new THREE.Mesh(this.beamGeo, bm);
+      beam.position.set(info.x, info.y, info.z);
+      beam.renderOrder = 2;
+      this.group.add(beam);
+      // The item itself glows faintly in its rarity colour.
+      obj.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        const src = o.material as THREE.MeshStandardMaterial;
+        const key = `${src.uuid}:${glow}`;
+        let m = this.glowMats.get(key) as THREE.MeshStandardMaterial | undefined;
+        if (!m) {
+          m = src.clone();
+          m.emissive = new THREE.Color(glow);
+          m.emissiveIntensity = 0.35;
+          this.glowMats.set(key, m);
+        }
+        o.material = m;
+      });
     }
-    this.shown.set(info.id, { info, obj: holder, ring });
+    this.shown.set(info.id, { info, obj: holder, ring, beam });
   }
 
   update(dt: number, viewer: THREE.Vector3): void {
@@ -100,6 +142,12 @@ export class PickupView {
       const visible = d < 110;
       s.obj.visible = visible;
       if (s.ring) s.ring.visible = visible && d < 60;
+      if (s.beam) {
+        s.beam.visible = visible;
+        // Pulse gently; slightly wider the further away it is, so it still reads.
+        const w = 1 + Math.min(1.5, d / 60);
+        s.beam.scale.set(w, 1 + Math.sin(this.t * 2.2 + s.info.x) * 0.06, w);
+      }
       if (visible && s.info.kind === 'item') {
         s.obj.rotation.y = this.t * 0.9 + s.info.x;
         s.obj.position.y = s.info.y + 0.05 + Math.sin(this.t * 2 + s.info.z) * 0.04;
@@ -116,6 +164,9 @@ export class PickupView {
 
   dispose(): void {
     this.ringGeo.dispose();
+    this.beamGeo.dispose();
     for (const m of this.ringMats.values()) m.dispose();
+    for (const m of this.beamMats.values()) m.dispose();
+    for (const m of this.glowMats.values()) m.dispose();
   }
 }

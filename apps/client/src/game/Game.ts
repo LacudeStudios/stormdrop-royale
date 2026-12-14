@@ -1,3 +1,5 @@
+import { renderPortraits } from './Portraits.ts';
+import type { Cosmetic } from '@stormdrop/shared';
 import * as THREE from 'three';
 import {
   BuildSystem, emptyMaterials, ResourceNodes,
@@ -623,6 +625,11 @@ export class Game {
    * Lobby view: stand these characters (look strings, party order) in a row on the
    * island and park the camera in front of them. null: back to normal play.
    */
+  /** Pictures of cosmetics for the lobby (data URLs by cosmetic id). */
+  portraits(list: readonly Cosmetic[]): Promise<Record<string, string>> {
+    return renderPortraits(list, this.characterAssets, this.items);
+  }
+
   setShowcase(looks: string[] | null): void {
     const key = looks ? looks.join('|') : '';
     if (this.showcase && this.showcase.looks === key) return;

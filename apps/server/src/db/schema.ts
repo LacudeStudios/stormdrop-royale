@@ -44,6 +44,13 @@ CREATE TABLE IF NOT EXISTS ledger (
   at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS redeemed (
+  account_id  TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  code_id     TEXT NOT NULL,
+  at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (account_id, code_id)
+);
+
 CREATE TABLE IF NOT EXISTS match_history (
   id          BIGSERIAL PRIMARY KEY,
   account_id  TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,

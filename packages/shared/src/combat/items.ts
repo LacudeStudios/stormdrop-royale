@@ -83,3 +83,14 @@ export interface ItemStack {
 
 /** What can lie on the floor. */
 export type LootKind = { item: ItemId; count: number } | { ammo: AmmoType; count: number } | { material: 'wood' | 'stone' | 'metal'; count: number };
+
+/** How rare each floor item is: sets its glow colour and how often it drops. */
+export type ItemRarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
+export const ITEM_RARITY: Record<ItemId, ItemRarity> = {
+  pistol: 'common', smg: 'uncommon', ar: 'rare', shotgun: 'epic', sniper: 'legendary',
+  bandage: 'common', shield_small: 'uncommon', medkit: 'rare', shield_big: 'epic',
+};
+/** Rarity colours, shared by floor loot, the HUD and the Item Shop. */
+export const RARITY_COLORS: Record<ItemRarity, string> = {
+  common: '#a7b0bf', uncommon: '#4fd36b', rare: '#2fa8ff', epic: '#b25cff', legendary: '#ffb21a',
+};

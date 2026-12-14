@@ -87,6 +87,7 @@ export const api = {
   me: () => call<LobbyData>('/me'),
   catalog: () => call<{ items: Cosmetic[] }>('/catalog'),
   buy: (item: string) => call<{ profile: Profile }>('/shop/buy', { item }),
+  redeem: (code: string) => call<{ profile: Profile; bolts: number }>('/redeem', { code }),
   equip: (slot: 'skin' | 'emote' | 'wrap', item: string) => call<{ profile: Profile }>('/locker/equip', { slot, item }),
   register: (username: string, password: string) => call<{ profile: Profile }>('/register', { username, password }),
   async login(username: string, password: string): Promise<void> {

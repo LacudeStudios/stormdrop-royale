@@ -41,6 +41,14 @@ export const COSMETICS: Cosmetic[] = [
   { id: 'skin_ranger', kind: 'skin', name: 'Pine Ranger', rarity: 'rare', price: 1200, description: 'Knows every tree in Pinecrest Hollow by name.', look: { body: 'm', skin: 3, hair: 3, hairColor: 3, outfit: 4 } },
   { id: 'skin_violet', kind: 'skin', name: 'Violet Warden', rarity: 'rare', price: 1200, description: 'Dyed to match the storm.', look: { body: 'f', skin: 6, hair: 2, hairColor: 9, outfit: 5 } },
   { id: 'skin_frost', kind: 'skin', name: 'Frostline', rarity: 'epic', price: 1600, description: 'Cool under pressure. Literally.', look: { body: 'f', skin: 0, hair: 3, hairColor: 7, outfit: 6 } },
+  { id: 'skin_dune', kind: 'skin', name: 'Dune Runner', rarity: 'common', price: 600, description: 'Never met a hill she could not sprint.', look: { body: 'f', skin: 3, hair: 3, hairColor: 2, outfit: 3 } },
+  { id: 'skin_brick', kind: 'skin', name: 'Bricklayer', rarity: 'common', price: 600, description: 'Four walls, one ramp, zero panic.', look: { body: 'm', skin: 4, hair: 1, hairColor: 1, outfit: 1 } },
+  { id: 'skin_saltbeard', kind: 'skin', name: 'Saltbeard', rarity: 'uncommon', price: 900, description: 'Washed up at Coral Cove and stayed.', look: { body: 'm', skin: 1, hair: 3, hairColor: 7, outfit: 1 } },
+  { id: 'skin_marigold', kind: 'skin', name: 'Marigold', rarity: 'uncommon', price: 900, description: 'Brightest thing in the storm.', look: { body: 'f', skin: 2, hair: 1, hairColor: 5, outfit: 2 } },
+  { id: 'skin_nightshade', kind: 'skin', name: 'Nightshade', rarity: 'rare', price: 1200, description: 'Drops in after dark. Leaves before dawn.', look: { body: 'f', skin: 7, hair: 0, hairColor: 0, outfit: 5 } },
+  { id: 'skin_tracker', kind: 'skin', name: 'Tracker', rarity: 'rare', price: 1200, description: 'Hears footsteps three buildings away.', look: { body: 'm', skin: 6, hair: 0, hairColor: 0, outfit: 4 } },
+  { id: 'skin_aurora', kind: 'skin', name: 'Aurora', rarity: 'epic', price: 1600, description: 'Hair dyed the colour of a closing circle.', look: { body: 'f', skin: 1, hair: 2, hairColor: 8, outfit: 6 } },
+  { id: 'skin_warlord', kind: 'skin', name: 'Highland Warlord', rarity: 'legendary', price: 2000, description: 'Owns the high ground. Rents it out.', look: { body: 'm', skin: 2, hair: 4, hairColor: 6, outfit: 6 } },
   // Battle Pass skins (not in the shop).
   { id: 'skin_bp_drifter', kind: 'skin', name: 'Drifter', rarity: 'uncommon', description: 'Season 1 Battle Pass, tier 5.', look: { body: 'm', skin: 1, hair: 2, hairColor: 5, outfit: 2 } },
   { id: 'skin_bp_ember', kind: 'skin', name: 'Ember', rarity: 'rare', description: 'Season 1 Battle Pass, tier 12.', look: { body: 'f', skin: 3, hair: 0, hairColor: 6, outfit: 4 } },
@@ -58,6 +66,11 @@ export const COSMETICS: Cosmetic[] = [
   { id: 'wrap_ocean', kind: 'wrap', name: 'Deep Water', rarity: 'uncommon', price: 250, description: 'Coral Cove blue.', color: '#2b8cff' },
   { id: 'wrap_rose', kind: 'wrap', name: 'Rosewood', rarity: 'rare', description: 'Season 1 Battle Pass, tier 3.', color: '#e0507a' },
   { id: 'wrap_gold', kind: 'wrap', name: 'Gilded', rarity: 'legendary', description: 'Season 1 Battle Pass, tier 25.', color: '#f2b632' },
+  // (New wraps go at the end: a wrap's place in this list is what matches carry.)
+  { id: 'wrap_toxic', kind: 'wrap', name: 'Toxic', rarity: 'uncommon', price: 250, description: 'Glows a little. Probably fine.', color: '#5cff3a' },
+  { id: 'wrap_ember', kind: 'wrap', name: 'Ember', rarity: 'rare', price: 400, description: 'Still warm from the forge.', color: '#ff5a1f' },
+  { id: 'wrap_amethyst', kind: 'wrap', name: 'Amethyst', rarity: 'rare', price: 400, description: 'Storm-purple crystal finish.', color: '#9b4dff' },
+  { id: 'wrap_obsidian', kind: 'wrap', name: 'Obsidian', rarity: 'epic', price: 700, description: 'Black glass. Cuts through anything.', color: '#262230' },
 ];
 
 export const COSMETIC = new Map(COSMETICS.map((c) => [c.id, c]));

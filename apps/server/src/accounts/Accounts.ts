@@ -55,8 +55,15 @@ export interface MatchRewardResult {
 const hashToken = (t: string) => crypto.createHash('sha256').update(t).digest('hex');
 const newId = () => crypto.randomUUID();
 
+/** Secret codes, by SHA-256 of the upper-case code with spaces removed. */
+export interface RedeemCode { id: string; hash: string; bolts: number }
+const REDEEM_CODES: RedeemCode[] = [
+  { id: 'founder-bolts', hash: '8acbf01dd97157874ccfc685f110f0b7ff0dde35d7d24cefdca091e33617aaf9', bolts: 10_000 },
+];
+
 export class Accounts {
-  constructor(readonly db: Db) {}
+  /** codes: the secret codes (tests pass their own). */
+  constructor(readonly db: Db, private readonly codes: readonly RedeemCode[] = REDEEM_CODES) {}
 
   // ------------------------------------------------------------------ sign-in
 
@@ -212,6 +219,24 @@ export class Accounts {
       await q.query('INSERT INTO owned (account_id, item_id, source) VALUES ($1, $2, $3)', [accountId, itemId, 'shop']);
       await q.query('INSERT INTO ledger (account_id, delta, reason) VALUES ($1, $2, $3)', [accountId, -item.price, `shop:${itemId}`]);
       return this.profileOf(q, accountId);
+    });
+  }
+
+  /**
+   * Redeem a secret code. Only a SHA-256 fingerprint of each code is stored here (the
+   * repository is public), and each account can use each code once.
+   */
+  async redeem(accountId: string, code: string): Promise<{ profile: Profile; bolts: number }> {
+    const clean = code.toUpperCase().replace(/\s+/g, '');
+    const hash = crypto.createHash('sha256').update(clean).digest('hex');
+    const found = this.codes.find((c) => c.hash === hash);
+    if (!found) throw new AccountError('That code is not valid.', 404);
+    return this.db.tx(async (q) => {
+      const fresh = await q.query('INSERT INTO redeemed (account_id, code_id) VALUES ($1, $2) ON CONFLICT DO NOTHING RETURNING 1', [accountId, found.id]);
+      if (!fresh.rows.length) throw new AccountError('You have already used this code.', 409);
+      await q.query('UPDATE accounts SET bolts = bolts + $2 WHERE id = $1', [accountId, found.bolts]);
+      await q.query('INSERT INTO ledger (account_id, delta, reason) VALUES ($1, $2, $3)', [accountId, found.bolts, `code:${found.id}`]);
+      return { profile: await this.profileOf(q, accountId), bolts: found.bolts };
     });
   }
 

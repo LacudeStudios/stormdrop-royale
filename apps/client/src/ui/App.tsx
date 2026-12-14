@@ -1,3 +1,4 @@
+import { setPortraitSource } from './portraits.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Game, type HudSnapshot } from '../game/Game.ts';
 import { initialQuality, saveQuality, type QualityLevel } from '../game/quality.ts';
@@ -39,6 +40,7 @@ export function App() {
         }
         game = g;
         gameRef.current = g;
+        setPortraitSource((list) => g.portraits(list));
         if (import.meta.env.DEV) window.__stormdrop = g;
         // Playing == mouse captured. Losing the lock (Esc, alt-tab) opens the menu.
         g.input.onLockChange = (locked) => {
