@@ -38,6 +38,8 @@ export function Lobby({ onLineup, onPractice, quality, onQuality }: Props) {
   const [search, setSearch] = useState<SearchStatus | null>(null);
   const [offline, setOffline] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
+  /** Seconds spent waiting for a sleeping server to wake (null: not waiting). */
+  const [waking, setWaking] = useState<number | null>(null);
   const lobby = useRef<LobbyClient | null>(null);
 
   const say = useCallback((text: string) => {
@@ -57,7 +59,22 @@ export function Lobby({ onLineup, onPractice, quality, onQuality }: Props) {
   useEffect(() => {
     let lc: LobbyClient | null = null;
     let gone = false;
-    ensureAccount().then((d) => {
+    // A sleeping free server takes up to a minute to wake: keep trying (about 2 minutes),
+    // telling the player what's happening, before giving up.
+    const started = Date.now();
+    const signIn = async (): Promise<LobbyData> => {
+      for (;;) {
+        try {
+          return await ensureAccount();
+        } catch (e) {
+          const waking = e instanceof ApiError && (e.status === 0 || e.status >= 500);
+          if (!waking || gone || Date.now() - started > 120_000) throw e;
+          setWaking(Math.round((Date.now() - started) / 1000));
+          await new Promise((r) => setTimeout(r, 3000));
+        }
+      }
+    };
+    signIn().then((d) => {
       if (gone) return;
       setData(d);
       lc = new LobbyClient({ party: setParty, list: setList, notice: say, search: setSearch, offline: setOffline });
@@ -106,7 +123,22 @@ export function Lobby({ onLineup, onPractice, quality, onQuality }: Props) {
     );
   }
   if (!data || !profile) {
-    return <div className="overlay center"><div className="loading"><Logo /><div className="loading-row"><span>Signing in…</span></div></div></div>;
+    return (
+      <div className="overlay center">
+        <div className="loading">
+          <Logo />
+          {waking === null ? (
+            <div className="loading-row"><span>Signing in…</span></div>
+          ) : (
+            <div>
+              <div className="loading-row"><span>Waking up the game server…</span><b>{waking}s</b></div>
+              <div className="loading-bar"><div style={{ width: `${Math.min(100, (waking / 60) * 100)}%` }} /></div>
+              <p className="fine">The server sleeps when nobody is playing. It usually takes 30–60 seconds to start.</p>
+            </div>
+          )}
+        </div>
+      </div>
+    );
   }
 
   const lvl = levelFor(profile.xp);
