@@ -135,6 +135,25 @@ export async function loadAssets(
     });
     items.set(o.name, o);
   }
+  // New guns built from existing models: a different finish and size.
+  const variant = (from: string, to: string, tint: number, scale: [number, number, number]) => {
+    const src = items.get(from);
+    if (!src || items.has(to)) return;
+    const o = src.clone(true);
+    o.name = to;
+    o.traverse((c) => {
+      if (!(c instanceof THREE.Mesh)) return;
+      const m = (c.material as THREE.MeshStandardMaterial).clone();
+      if (m.name !== 'it_glass') m.color.lerp(new THREE.Color(tint), 0.55);
+      c.material = m;
+    });
+    o.scale.multiply(new THREE.Vector3(...scale));
+    items.set(to, o);
+  };
+  variant('weapon_shotgun', 'weapon_tactical', 0x3a3f4a, [1, 1, 0.82]);
+  variant('weapon_ar', 'weapon_lmg', 0x4b5a3a, [1.15, 1.25, 1.2]);
+  variant('weapon_pistol', 'weapon_handcannon', 0xb8b8c0, [1.3, 1.3, 1.35]);
+  variant('weapon_sniper', 'weapon_dmr', 0x6a4a2a, [1, 1, 0.85]);
   for (const g of [maleGltf, femaleGltf]) g.scene.traverse((o) => {
     if (o instanceof THREE.Mesh) {
       const m = o.material as THREE.MeshStandardMaterial;

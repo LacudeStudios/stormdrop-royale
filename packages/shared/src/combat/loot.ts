@@ -9,7 +9,9 @@ import { AMMO_BOX, WEAPONS } from './items.ts';
 export interface LootSpawn { x: number; y: number; z: number; loot: LootKind }
 
 /** Rarer things are worth more: weights for what a floor-loot spot holds. */
-const WEAPON_WEIGHTS: [WeaponId, number][] = [['pistol', 30], ['smg', 22], ['ar', 22], ['shotgun', 20], ['sniper', 6]];
+const WEAPON_WEIGHTS: [WeaponId, number][] = [
+  ['pistol', 26], ['smg', 20], ['ar', 20], ['shotgun', 16], ['tactical', 12], ['dmr', 8], ['lmg', 7], ['handcannon', 6], ['sniper', 5],
+];
 const CONSUMABLE_WEIGHTS: [ConsumableId, number][] = [['bandage', 35], ['shield_small', 35], ['medkit', 15], ['shield_big', 15]];
 
 function weighted<T>(rng: Rng, list: [T, number][]): T {

@@ -22,6 +22,10 @@ type Goal = 'roam' | 'loot' | 'storm' | 'fight' | 'harvest' | 'heal' | 'revive' 
 
 interface Bot {
   id: string;
+  /** Where an enemy was last seen, and when (chased while armed and healthy). */
+  seenX: number;
+  seenZ: number;
+  seenAt: number;
   seq: number;
   /** 0.35 (poor) .. 1 (sharp): aim error, reaction time, how often it builds. */
   skill: number;
@@ -88,7 +92,7 @@ export class BotDirector {
       id, seq: 0, skill: 0.35 + this.rng() * 0.65, goal: 'roam', gx: p.state.x, gz: p.state.z, pickupId: -1, skip: new Set(),
       treeIndex: -1, target: null, shootAfter: 0, thinkAt: this.rng() * 0.2, strafe: 1, strafeUntil: 0,
       checkAt: 1, lastX: p.state.x, lastZ: p.state.z, stuck: 0, jump: false, lastHp: 100, hurtAt: -10, attacker: null,
-      nextBuildAt: 0, yaw: this.rng() * Math.PI * 2, engagedAt: 0, boxUntil: 0, crouch: false,
+      nextBuildAt: 0, yaw: this.rng() * Math.PI * 2, engagedAt: 0, boxUntil: 0, crouch: false, seenX: 0, seenZ: 0, seenAt: -99,
     });
     return p;
   }
@@ -153,7 +157,7 @@ export class BotDirector {
     // Stuck? Check progress once a second while trying to move.
     if (m.time >= bot.checkAt) {
       const moved = Math.hypot(s.x - bot.lastX, s.z - bot.lastZ);
-      const wants = bot.goal !== 'heal' && bot.goal !== 'harvest' && Math.hypot(bot.gx - s.x, bot.gz - s.z) > 2;
+      const wants = bot.goal !== 'heal' && bot.goal !== 'harvest' && bot.goal !== 'fight' && bot.goal !== 'revive' && Math.hypot(bot.gx - s.x, bot.gz - s.z) > 2;
       bot.stuck = wants && moved < 0.8 ? bot.stuck + 1 : 0;
       bot.jump = bot.stuck > 0;
       bot.lastX = s.x;
@@ -207,6 +211,7 @@ export class BotDirector {
       }
     }
     if (enemy) {
+      bot.seenX = enemy.state.x; bot.seenZ = enemy.state.z; bot.seenAt = m.time;
       if (bot.target !== enemy.id) {
         bot.target = enemy.id;
         bot.engagedAt = 0;
@@ -219,6 +224,14 @@ export class BotDirector {
         return;
       }
     } else bot.target = null;
+
+    // 1b. Lost sight of someone and ready to fight: chase where they were last seen.
+    if (!enemy && this.ready(p) && m.time - bot.seenAt < 8 && Math.hypot(bot.seenX - s.x, bot.seenZ - s.z) > 3) {
+      bot.goal = 'investigate';
+      bot.gx = bot.seenX;
+      bot.gz = bot.seenZ;
+      return;
+    }
 
     // 2. Storm: get inside the next circle in good time.
     const st = m.stormState();
@@ -247,7 +260,7 @@ export class BotDirector {
 
     // 3c. Heard shooting nearby: go and have a look (better armed bots are bolder).
     const heard = this.heardShots(p);
-    if (heard && p.slots.some((it) => it && isWeapon(it.id)) && (bot.goal !== 'loot' || this.rng() < bot.skill * 0.5)) {
+    if (heard && p.slots.some((it) => it && isWeapon(it.id)) && (this.ready(p) || bot.goal !== 'loot' || this.rng() < bot.skill * 0.5)) {
       bot.goal = 'investigate';
       bot.gx = heard.state.x;
       bot.gz = heard.state.z;
@@ -419,7 +432,7 @@ export class BotDirector {
     const s = p.state;
     let best: MatchPlayer | null = null;
     // How far bots notice people (they don't see across the whole island).
-    let bestD = 55 + bot.skill * 25;
+    let bestD = (this.ready(p) ? 85 : 55) + bot.skill * 25;
     // What teammates are shooting at (focus fire).
     const focus = new Set<string>();
     for (const b of this.bots.values()) if (b !== bot && b.target && this.match.players.get(b.id)?.team === p.team) focus.add(b.target);
@@ -439,6 +452,11 @@ export class BotDirector {
       bestD = dd;
     }
     return best;
+  }
+
+  /** Has a loaded gun (or ammo for it) and is in decent shape: up for a fight. */
+  private ready(p: MatchPlayer): boolean {
+    return p.health + p.shield >= 60 && p.slots.some((it) => it && isWeapon(it.id) && (it.mag > 0 || p.ammo[WEAPONS[it.id].ammo] > 0));
   }
 
   private canSee(p: MatchPlayer, o: MatchPlayer, d: number): boolean {
@@ -548,14 +566,14 @@ export class BotDirector {
         }
         right = bot.strafe;
         // Better players hop while fighting up close.
-        if (d < 18 && this.rng() < 0.012 * bot.skill) bot.jump = true;
+        if (d < 10 && this.rng() < 0.004 * bot.skill) bot.jump = true;
         const slot = this.bestWeapon(p, d);
         const held = slot >= 0 ? p.slots[slot]!.id as WeaponId : null;
-        const ideal = held === 'shotgun' ? 4 : held === 'smg' ? 9 : held === 'sniper' ? 45 : held ? 20 : 1.5;
+        const ideal = held === 'shotgun' || held === 'tactical' ? 4 : held === 'smg' ? 9 : held === 'sniper' ? 45 : held === 'dmr' ? 32 : held ? 18 : 1.5;
         fwd = d > ideal + 4 ? 1 : d < ideal - 3 ? -0.7 : 0;
 
         // Long range: crouch and stand still for steadier shots (good players).
-        bot.crouch = d > 30 && bot.skill > 0.6 && held !== 'shotgun';
+        bot.crouch = d > 30 && bot.skill > 0.6 && held !== 'shotgun' && held !== 'tactical';
         if (bot.crouch) { right = 0; fwd = 0; }
         if (slot >= 0) {
           const w = p.slots[slot]!;
@@ -566,7 +584,7 @@ export class BotDirector {
             if (other >= 0) m.requestEquip(p.id, other);
           } else if (m.time >= bot.shootAfter) {
             // Rifles tap in bursts at range rather than spraying.
-            const burstOff = held === 'ar' && d > 35 && (m.time % 0.9) > 0.5;
+            const burstOff = (held === 'ar' || held === 'lmg') && d > 35 && (m.time % 0.9) > 0.5;
             if (!burstOff) this.shoot(bot, p, t, d);
           }
         } else if (d < 2.5) {
@@ -643,6 +661,10 @@ function fit(id: WeaponId, d: number): number {
     case 'smg': return d < 15 ? 2.2 : d < 25 ? 1 : 0;
     case 'ar': return d < 50 ? 2 : 1.2;
     case 'sniper': return d > 35 ? 3 : d > 15 ? 0.8 : -1;
+    case 'tactical': return d < 7 ? 2.8 : d < 13 ? 1.2 : -1;
+    case 'lmg': return d < 40 ? 2.1 : 1.3;
+    case 'handcannon': return d < 45 ? 2 : 1.1;
+    case 'dmr': return d > 30 ? 2.6 : d > 12 ? 1.5 : 0.3;
     case 'pistol': return d < 25 ? 1 : 0.4;
   }
 }

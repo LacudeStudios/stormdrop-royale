@@ -180,7 +180,7 @@ export class CombatController {
     const end = camPos.clone().addScaledVector(camDir, Math.min(w.range, 80));
     this.effects.shot(id, muzzle, [end], true);
     this.onFire(id);
-    this.recoil += id === 'sniper' ? 0.06 : id === 'shotgun' ? 0.05 : 0.012;
+    this.recoil += id === 'sniper' ? 0.06 : id === 'shotgun' || id === 'handcannon' ? 0.05 : id === 'tactical' || id === 'dmr' ? 0.03 : 0.012;
     if (!w.automatic) this.nextFireAt = Math.max(this.nextFireAt, performance.now() + 120);
   }
 

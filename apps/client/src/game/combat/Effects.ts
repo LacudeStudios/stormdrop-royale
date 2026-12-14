@@ -6,7 +6,7 @@ interface Flash { sprite: THREE.Sprite; life: number }
 interface Number3D { sprite: THREE.Sprite; life: number; vy: number }
 
 const TRACER_COLOR: Record<WeaponId, number> = {
-  pistol: 0xffe7a0, smg: 0xffe7a0, ar: 0xfff0b8, shotgun: 0xffd890, sniper: 0xbfe2ff,
+  pistol: 0xffe7a0, smg: 0xffe7a0, ar: 0xfff0b8, shotgun: 0xffd890, sniper: 0xbfe2ff, tactical: 0xffd890, lmg: 0xfff0b8, handcannon: 0xffc070, dmr: 0xd8ecff,
 };
 
 /**

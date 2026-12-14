@@ -17,6 +17,10 @@ const GUNS: Record<WeaponId, GunVoice> = {
   pistol: { body: 2600, decay: 0.12, thump: 0.5, crack: 0.25, tone: 160, gain: 0.7 },
   smg: { body: 3200, decay: 0.07, thump: 0.35, crack: 0.2, tone: 190, gain: 0.55 },
   ar: { body: 2200, decay: 0.16, thump: 0.7, crack: 0.35, tone: 120, gain: 0.8 },
+  tactical: { body: 1500, decay: 0.24, thump: 0.85, crack: 0.15, tone: 90, gain: 0.9 },
+  lmg: { body: 2000, decay: 0.14, thump: 0.75, crack: 0.3, tone: 110, gain: 0.8 },
+  handcannon: { body: 1600, decay: 0.3, thump: 1.0, crack: 0.6, tone: 75, gain: 1.0 },
+  dmr: { body: 1900, decay: 0.35, thump: 0.9, crack: 0.7, tone: 85, gain: 0.95 },
   shotgun: { body: 1300, decay: 0.32, thump: 1.0, crack: 0.15, tone: 80, gain: 1.0 },
   sniper: { body: 1800, decay: 0.5, thump: 1.0, crack: 0.9, tone: 70, gain: 1.0 },
 };

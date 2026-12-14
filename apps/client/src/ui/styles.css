@@ -606,3 +606,20 @@ button.item-card:hover, .item-card:hover { border-color: var(--r); transform: tr
 .hotbar-wrap .ammo-count { position: absolute; right: calc(100% + 14px); bottom: 18px; white-space: nowrap; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
 .bus-prompt { position: absolute; left: 50%; bottom: 22%; transform: translateX(-50%); padding: 10px 22px; background: rgba(8, 14, 30, 0.82); border-left: 4px solid #ffd21f; color: #fff; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; font-size: 18px; }
 .bus-prompt .key { display: inline-block; margin-right: 10px; padding: 2px 10px; background: #ffd21f; color: #10152a; }
+
+/* New guns share a crosshair with their family. */
+.crosshair.xh-tactical { width: 64px; height: 64px; border: 2px solid rgba(255, 255, 255, 0.9); border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,0.4), inset 0 0 0 1px rgba(0,0,0,0.4); }
+.crosshair.xh-tactical i { display: none; }
+.crosshair.xh-tactical b { left: 29px; top: 29px; width: 3px; height: 3px; border-radius: 50%; }
+.crosshair.xh-lmg { width: 26px; height: 26px; }
+.crosshair.xh-lmg i:nth-child(1), .crosshair.xh-lmg i:nth-child(2) { left: 12px; height: 7px; }
+.crosshair.xh-lmg i:nth-child(3), .crosshair.xh-lmg i:nth-child(4) { top: 12px; width: 7px; }
+.crosshair.xh-lmg b { left: 11px; top: 11px; width: 4px; height: 4px; border-radius: 50%; background: var(--volt, #ffe23a); }
+.crosshair.xh-handcannon { width: 16px; height: 16px; }
+.crosshair.xh-handcannon i:nth-child(1), .crosshair.xh-handcannon i:nth-child(2) { left: 7px; height: 4px; }
+.crosshair.xh-handcannon i:nth-child(3), .crosshair.xh-handcannon i:nth-child(4) { top: 7px; width: 4px; }
+.crosshair.xh-handcannon b { left: 7px; top: 7px; }
+.crosshair.xh-dmr { width: 40px; height: 40px; }
+.crosshair.xh-dmr i:nth-child(1), .crosshair.xh-dmr i:nth-child(2) { left: 19px; height: 5px; }
+.crosshair.xh-dmr i:nth-child(3), .crosshair.xh-dmr i:nth-child(4) { top: 19px; width: 5px; }
+.crosshair.xh-dmr b { left: 18px; top: 18px; width: 4px; height: 4px; border-radius: 50%; background: #ff4d6d; }

@@ -138,7 +138,7 @@ function Slot({ k, active, label, id, count }: { k: string; active: boolean; lab
 }
 
 const RARITY: Record<ItemId, string> = {
-  pistol: 'common', smg: 'uncommon', ar: 'rare', shotgun: 'epic', sniper: 'legendary',
+  pistol: 'common', smg: 'uncommon', ar: 'rare', shotgun: 'epic', sniper: 'legendary', tactical: 'rare', dmr: 'epic', lmg: 'epic', handcannon: 'legendary',
   bandage: 'uncommon', medkit: 'uncommon', shield_small: 'rare', shield_big: 'rare',
 };
 
