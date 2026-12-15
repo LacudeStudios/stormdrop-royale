@@ -719,6 +719,10 @@ export class Game {
   }
 
   /** Drop an inventory slot, an ammo type or 30 of a material (the server checks it). */
+  swapSlots(a: number, b: number): void {
+    this.net?.swap(a, b);
+  }
+
   drop(what: { slot: number } | { ammo: string } | { material: string }): void {
     this.net?.drop(what);
   }
@@ -833,11 +837,21 @@ export class Game {
     return true;
   }
 
+  /** Lobby: play an emote on your own character in the lineup (the middle one). */
+  lobbyEmote(clip: string): void {
+    const me = this.showcase?.models[0];
+    if (!me) return;
+    me.emote(clip);
+    if (sound.musicPlaying !== 'dance') sound.music('dance');
+  }
+
   private updateShowcase(dt: number): void {
     const sc = this.showcase!;
     this.character.root.visible = false;
     this.character.shadow.visible = false;
     for (const m of sc.models) m.update(dt, 'idle' as MovementMode, 0, m.root.position.y);
+    // The lobby dance track plays while you emote, then the lobby music comes back.
+    if (!sc.models[0].isEmoting && sound.musicPlaying === 'dance') sound.music('lobby');
     // Camera ahead of the lineup (toward the plaza), framing it a bit left of centre
     // so the lobby panels on the right don't cover anyone.
     const fx = -Math.sin(sc.yaw), fz = -Math.cos(sc.yaw);

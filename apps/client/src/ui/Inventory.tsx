@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
 import { AMMO_TYPES, ITEM_RARITY, RARITY_COLORS, isWeapon } from '@stormdrop/shared';
 import type { Game, MatchHud } from '../game/Game.ts';
 import { usePortrait } from './portraits.ts';
+import { canon, keyFor, keyLabel } from '../game/keybinds.ts';
+import { useEffect, useState } from 'react';
 
 const AMMO_LABEL = { light: 'Light ammo', medium: 'Medium ammo', heavy: 'Heavy ammo', shells: 'Shells' } as const;
 const MATS = ['wood', 'stone', 'metal'] as const;
@@ -13,10 +14,12 @@ const MATS = ['wood', 'stone', 'metal'] as const;
  */
 export function Inventory({ m, materials, game }: { m: MatchHud; materials: Record<string, number>; game: Game }) {
   const c = m.combat;
+  const [drag, setDrag] = useState<number | null>(null);
+  const [over, setOver] = useState<number | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === 'Tab' || e.code === 'Escape' || e.code === 'KeyI') {
+      if (canon(e.code) === 'Tab' || e.code === 'Escape') {
         e.preventDefault();
         game.closeInventory();
       }
@@ -30,7 +33,7 @@ export function Inventory({ m, materials, game }: { m: MatchHud; materials: Reco
       <div className="inv-panel">
         <header>
           <h2>Inventory</h2>
-          <span className="fine">Right-click or press Drop to throw an item on the floor</span>
+          <span className="fine">Drag items between slots to reorder · right-click or Drop to throw one away</span>
           <button className="btn-cut ghost" onClick={() => game.closeInventory()}>Back to game <kbd>Tab</kbd></button>
         </header>
 
@@ -38,11 +41,17 @@ export function Inventory({ m, materials, game }: { m: MatchHud; materials: Reco
           {c.slots.map((s, i) => (
             <div
               key={i}
-              className={`inv-slot ${s ? '' : 'empty'} ${c.selected === i ? 'on' : ''}`}
+              className={`inv-slot ${s ? '' : 'empty'} ${c.selected === i ? 'on' : ''} ${drag === i ? 'dragging' : ''} ${over === i && drag !== null && drag !== i ? 'drop-target' : ''}`}
+              draggable={!!s}
+              onDragStart={(e) => { setDrag(i); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); }}
+              onDragEnd={() => { setDrag(null); setOver(null); }}
+              onDragOver={(e) => { if (drag !== null) { e.preventDefault(); setOver(i); } }}
+              onDragLeave={() => setOver((o) => (o === i ? null : o))}
+              onDrop={(e) => { e.preventDefault(); if (drag !== null && drag !== i) game.swapSlots(drag, i); setDrag(null); setOver(null); }}
               style={s ? { ['--rar' as string]: RARITY_COLORS[ITEM_RARITY[s.id]] } : undefined}
               onContextMenu={() => s && game.drop({ slot: i })}
             >
-              <kbd>{i + 2}</kbd>
+              <kbd>{keyLabel(keyFor(`slot${i + 1}`))}</kbd>
               {s ? (
                 <>
                   <ItemPic id={s.id} />

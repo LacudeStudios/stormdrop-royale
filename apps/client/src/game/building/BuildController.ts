@@ -106,7 +106,7 @@ export class BuildController {
       if (piece) {
         this.hand = 'build';
         this.piece = piece;
-      } else if (code === 'Digit1' || code === 'KeyF') {
+      } else if (code === 'KeyF') {
         this.hand = 'pickaxe';
       } else if (code === 'KeyR' && this.hand === 'build') {
         this.rot = (this.rot + 1) & 3;

@@ -11,7 +11,7 @@ import type { Effects } from './Effects.ts';
 import type { PickupView } from './PickupView.ts';
 
 /** Inventory slot keys: 2-6 (1/F is the pickaxe). */
-const SLOT_KEYS = ['Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'];
+const SLOT_KEYS = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'];
 
 export interface CombatHud {
   alive: boolean;
@@ -113,7 +113,7 @@ export class CombatController {
         this.net.reload();
         continue;
       }
-      if (code === 'Digit1' || code === 'KeyF') this.selected = -1;
+      if (code === 'KeyF') this.selected = -1;
       rest.push(code);
     }
     return rest;

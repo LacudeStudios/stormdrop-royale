@@ -45,6 +45,8 @@ export const MSG = {
   emote: 'emo',
   /** Drop something from the inventory: { slot } | { ammo } | { material }. */
   drop: 'drop',
+  /** Swap two inventory slots: [a, b]. */
+  swap: 'swap',
 } as const;
 
 /** One fixed simulation tick of input. Flags bit 0 jump, 1 sprint, 2 crouch. */

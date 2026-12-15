@@ -53,6 +53,39 @@ describe('parties in the lobby (real WebSockets + in-memory Postgres)', () => {
     return { room, id: g.profile.id, party: () => party, notices, queued, list: () => list, token: g.token };
   }
 
+  it('friendly game: the leader sets teams and the party gets its own match', async () => {
+    const a = await join('FrLead');
+    const b = await join('FrBee');
+    const seats: unknown[] = [];
+    b.room.onMessage(LOBBY.seat, (m: { seat: unknown }) => seats.push(m.seat));
+    a.room.onMessage(LOBBY.seat, (m: { seat: unknown }) => seats.push(m.seat));
+    b.room.send(LOBBY.join, { code: a.party()!.code });
+    await until(() => a.party()!.members.length === 2);
+    // Only the leader can switch it on; then the two start on different teams.
+    b.room.send(LOBBY.friendly, { on: true });
+    await sleep(150);
+    expect(a.party()!.friendly).toBe(false);
+    a.room.send(LOBBY.friendly, { on: true });
+    await until(() => a.party()!.friendly);
+    expect(new Set(a.party()!.members.map((m) => m.team)).size).toBe(2);
+    // Same team: refused (it needs two teams).
+    a.room.send(LOBBY.team, { id: b.id, team: a.party()!.members.find((m) => m.leader)!.team });
+    await until(() => new Set(a.party()!.members.map((m) => m.team)).size === 1);
+    b.room.send(LOBBY.ready, { ready: true });
+    await sleep(100);
+    a.room.send(LOBBY.play);
+    await until(() => a.notices.some((n) => /two teams/.test(n)));
+    expect(seats.length).toBe(0);
+    // Back on separate teams: both get a seat in a new match.
+    a.room.send(LOBBY.team, { id: b.id, team: 3 });
+    await until(() => new Set(a.party()!.members.map((m) => m.team)).size === 2);
+    a.room.send(LOBBY.play);
+    expect(await until(() => seats.length === 2, 5000)).toBe(true);
+    expect(a.queued.length).toBe(0);
+    await a.room.leave();
+    await b.room.leave();
+  });
+
   it('rejects clients that are not signed in', async () => {
     await expect(new Client(`ws://localhost:${PORT}`).joinOrCreate(LOBBY_ROOM, {})).rejects.toBeTruthy();
   });

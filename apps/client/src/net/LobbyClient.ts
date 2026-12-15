@@ -2,7 +2,7 @@ import { Client, type Room } from '@colyseus/sdk';
 import { LOBBY, LOBBY_ROOM, type PartyPrivacy, type PartySummary, type PartyView } from '@stormdrop/shared';
 import { token } from './account.ts';
 import { Matchmaker, type GameMode, type SearchStatus } from './Matchmaker.ts';
-import { serverUrl } from './NetSession.ts';
+import { SEAT_KEY, serverUrl } from './NetSession.ts';
 
 export interface LobbyListeners {
   party: (p: PartyView) => void;
@@ -42,6 +42,12 @@ export class LobbyClient {
       room.onMessage(LOBBY.notice, (n: { text: string }) => this.on.notice(n.text));
       room.onMessage(LOBBY.queue, (q: { mode: GameMode; group: string; size: number; fill?: boolean }) => this.search(q));
       room.onMessage(LOBBY.stopQueue, () => this.stopSearch());
+      // Friendly game: the lobby reserved our seat directly; into the match.
+      room.onMessage(LOBBY.seat, (m: { seat: unknown }) => {
+        sessionStorage.setItem(SEAT_KEY, JSON.stringify(m.seat));
+        this.on.search({ state: 'found', mode: 'solo', elapsed: 0, searching: 0 } as SearchStatus);
+        setTimeout(() => location.reload(), 300);
+      });
       room.onLeave(() => {
         this.room = null;
         if (this.closed) return;
@@ -72,6 +78,8 @@ export class LobbyClient {
   privacy(p: PartyPrivacy): void { this.send(LOBBY.privacy, { privacy: p }); }
   mode(m: GameMode): void { this.send(LOBBY.mode, { mode: m }); }
   fill(on: boolean): void { this.send(LOBBY.fill, { fill: on }); }
+  friendly(on: boolean): void { this.send(LOBBY.friendly, { on }); }
+  team(id: string, team: number): void { this.send(LOBBY.team, { id, team }); }
   ready(r: boolean): void { this.send(LOBBY.ready, { ready: r }); }
   play(): void { this.send(LOBBY.play); }
   cancel(): void { this.send(LOBBY.cancel); }

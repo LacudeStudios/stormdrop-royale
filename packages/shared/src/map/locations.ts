@@ -69,6 +69,42 @@ export const LOCATIONS: readonly MapLocation[] = [
     wallColors: [0x8f969b, 0x6d7478, 0xa3a59e],
     roofColors: [0xb5763f, 0x3b4a52],
   },
+  {
+    id: 'willow', name: 'Willow Market', kind: 'town', x: -120, z: 20, radius: 36, buildings: 6,
+    floors: [1, 2], size: [8, 11],
+    wallColors: [0xe2cfa8, 0xc99b7a, 0xb8c4b0, 0xefe6d2],
+    roofColors: [0x6b3a2e, 0x41505e],
+  },
+  {
+    id: 'quarry', name: 'Gravel Quarry', kind: 'industrial', x: -60, z: -110, radius: 36, buildings: 4,
+    floors: [1, 2], size: [10, 14],
+    wallColors: [0x8a8f93, 0xa8a196, 0x6f767b],
+    roofColors: [0x9a5d34, 0x3b4249],
+  },
+  {
+    id: 'northwind', name: 'Northwind Outpost', kind: 'lookout', x: 0, z: -290, radius: 32, buildings: 4,
+    floors: [2, 3], size: [8, 10],
+    wallColors: [0xcfd2cc, 0xa7aba4, 0xd8cdb6],
+    roofColors: [0x2f4a5c, 0x7a2f2f],
+  },
+  {
+    id: 'maplerow', name: 'Maple Row', kind: 'village', x: 110, z: 140, radius: 36, buildings: 6,
+    floors: [1, 2], size: [8, 11],
+    wallColors: [0xb58d6a, 0xe4d4b8, 0x9c6b4f, 0xc8b89c],
+    roofColors: [0x6e2f26, 0x3f4a3c],
+  },
+  {
+    id: 'saltwind', name: 'Saltwind Shore', kind: 'cove', x: 20, z: 190, radius: 30, buildings: 4,
+    floors: [1, 1], size: [7, 10],
+    wallColors: [0xbfd9de, 0xf0dcc8, 0xe8e2c4],
+    roofColors: [0x3e6a80, 0xa4603d],
+  },
+  {
+    id: 'redrock', name: 'Redrock Ranch', kind: 'farm', x: -250, z: 60, radius: 36, buildings: 4,
+    floors: [1, 2], size: [10, 14],
+    wallColors: [0xa6402f, 0xe0d2b8, 0xb98b62],
+    roofColors: [0x4b4a3c, 0x5a3d2c],
+  },
 ];
 
 /** The location whose built-up area contains (x, z), if any. */

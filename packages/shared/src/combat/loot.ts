@@ -8,10 +8,12 @@ import { AMMO_BOX, WEAPONS } from './items.ts';
 
 export interface LootSpawn { x: number; y: number; z: number; loot: LootKind }
 
-/** Rarer things are worth more: weights for what a floor-loot spot holds. */
-const WEAPON_WEIGHTS: [WeaponId, number][] = [
-  ['pistol', 26], ['smg', 20], ['ar', 20], ['shotgun', 16], ['tactical', 12], ['dmr', 8], ['lmg', 7], ['handcannon', 6], ['sniper', 5],
-];
+/**
+ * Floor loot is common to rare only: epic and legendary guns come from chests and supply
+ * drops, so they are worth hunting for.
+ */
+const WEAPON_WEIGHTS: [WeaponId, number][] = [['pistol', 38], ['smg', 30], ['ar', 18], ['tactical', 14]];
+const FLOOR_CONSUMABLES: [ConsumableId, number][] = [['bandage', 45], ['shield_small', 40], ['medkit', 15]];
 const CONSUMABLE_WEIGHTS: [ConsumableId, number][] = [['bandage', 35], ['shield_small', 35], ['medkit', 15], ['shield_big', 15]];
 
 function weighted<T>(rng: Rng, list: [T, number][]): T {
@@ -31,7 +33,7 @@ function rollLoot(rng: Rng): LootKind[] {
     return [{ item: w, count: 1 }, { ammo, count: AMMO_BOX[ammo] }];
   }
   if (r < 0.82) {
-    const c = weighted(rng, CONSUMABLE_WEIGHTS);
+    const c = weighted(rng, FLOOR_CONSUMABLES);
     return [{ item: c, count: c === 'bandage' ? 5 : c === 'shield_small' ? 3 : 1 }];
   }
   const ammo = rng.pick<AmmoType>(['light', 'medium', 'heavy', 'shells']);
@@ -106,7 +108,8 @@ export function rollSupply(rng: Rng): LootKind[] {
 }
 
 /** Chests hold better guns than the floor: no pistols, more rifles and snipers. */
-const CHEST_WEAPONS: [WeaponId, number][] = [['smg', 24], ['ar', 30], ['shotgun', 28], ['sniper', 12], ['pistol', 6]];
+/** Chests: mostly rare to epic, with a small chance of a legendary. */
+const CHEST_WEAPONS: [WeaponId, number][] = [['ar', 20], ['tactical', 12], ['shotgun', 22], ['dmr', 14], ['lmg', 12], ['handcannon', 7], ['sniper', 7], ['smg', 6]];
 
 /** What pops out of an opened chest: a weapon with ammo, a heal or shield, and materials. */
 export function rollChest(rng: Rng): LootKind[] {

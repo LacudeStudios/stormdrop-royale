@@ -1,3 +1,4 @@
+import { canon } from './keybinds.ts';
 /**
  * Keyboard + mouse state. Mouse-look uses Pointer Lock only (like Fortnite):
  * the cursor is hidden and captured while playing, Esc releases it and opens the menu.
@@ -25,7 +26,7 @@ export class Input {
 
   constructor(private readonly el: HTMLElement) {
     this.on(window, 'keydown', (e) => this.keyDown(e as KeyboardEvent));
-    this.on(window, 'keyup', (e) => this.keys.delete((e as KeyboardEvent).code));
+    this.on(window, 'keyup', (e) => this.keys.delete(canon((e as KeyboardEvent).code)));
     this.on(window, 'blur', () => this.keys.clear());
     this.on(document, 'pointerlockchange', () => {
       this.locked = document.pointerLockElement === this.el;
@@ -68,11 +69,14 @@ export class Input {
     // Only steal keys that would otherwise scroll the page or trigger browser actions.
     if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
     if (e.repeat || !(this.locked || this.allowUnlocked)) return;
-    this.keys.add(e.code);
-    if (e.code === 'Space') this.jumpQueued = true;
-    if (e.code === 'ControlLeft') this.crouchToggled = !this.crouchToggled;
-    this.pressed.push(e.code);
-    if (e.code === 'KeyP') this.respawnQueued = true;
+    // The player's own key bindings: from here on every code is the action's default key.
+    const code = canon(e.code);
+    if (!code) return;
+    this.keys.add(code);
+    if (code === 'Space') this.jumpQueued = true;
+    if (code === 'ControlLeft') this.crouchToggled = !this.crouchToggled;
+    this.pressed.push(code);
+    if (code === 'KeyP') this.respawnQueued = true;
   }
 
   /**

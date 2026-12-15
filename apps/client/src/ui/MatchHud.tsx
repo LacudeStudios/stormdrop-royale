@@ -4,6 +4,7 @@ import { AMMO_TYPES, WEAPONS, isWeapon, type ItemId } from '@stormdrop/shared';
 /** Guns that show a scope when aiming: every sniper and marksman rifle. */
 export const SCOPED = new Set(['sniper', 'dmr']);
 import type { MatchHud as MatchHudData } from '../game/Game.ts';
+import { keyFor, keyLabel } from '../game/keybinds.ts';
 
 const AMMO_LABEL = { light: 'Light', medium: 'Medium', heavy: 'Heavy', shells: 'Shells' } as const;
 
@@ -107,9 +108,9 @@ export function MatchHud({ m, onLeave }: { m: MatchHudData; onLeave: () => void 
             <div className="ammo-count"><b>{held.mag}</b><span>/ {ammoType ? c.ammo[ammoType] : 0}</span></div>
           )}
           <div className="hotbar">
-            <Slot k="1" active={c.selected === -1} label="Pickaxe" />
+            <Slot k={keyLabel(keyFor('pickaxe'))} active={c.selected === -1} label="Pickaxe" />
             {c.slots.map((s, i) => (
-              <Slot key={i} k={String(i + 2)} active={c.selected === i} label={s?.name ?? ''} id={s?.id} count={s && !isWeapon(s.id) ? s.count : undefined} />
+              <Slot key={i} k={keyLabel(keyFor(`slot${i + 1}`))} active={c.selected === i} label={s?.name ?? ''} id={s?.id} count={s && !isWeapon(s.id) ? s.count : undefined} />
             ))}
           </div>
           <div className="ammo-stock">

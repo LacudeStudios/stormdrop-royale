@@ -785,6 +785,19 @@ export class Match {
     pk.until = this.time + 4;
   }
 
+  /**
+   * Swap two inventory slots (drag to reorder). The held item stays in your hands: if it
+   * moved, the selection follows it.
+   */
+  requestSwap(id: string, a: number, b: number): void {
+    const p = this.players.get(id);
+    const ok = (n: number) => Number.isInteger(n) && n >= 0 && n < INVENTORY_SLOTS;
+    if (!p || !p.alive || p.inBus || !ok(a) || !ok(b) || a === b) return;
+    [p.slots[a], p.slots[b]] = [p.slots[b], p.slots[a]];
+    if (p.selected === a) p.selected = b;
+    else if (p.selected === b) p.selected = a;
+  }
+
   requestEquip(id: string, slot: number): void {
     const p = this.players.get(id);
     if (!p || !p.alive || p.downed || p.inBus || !Number.isInteger(slot) || slot < -1 || slot >= INVENTORY_SLOTS) return;

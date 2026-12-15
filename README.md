@@ -42,10 +42,10 @@ match starts with bots after 15 seconds. "Walk around the practice island" skips
 | Left click | Fire / use item / place piece / swing pickaxe |
 | Right click | Aim down sights (weapon) / change building material |
 | R | Reload (weapon) / rotate ramp (building) |
-| 1 or F | Pickaxe (harvest trees = wood, rocks = stone, crates and buildings by material) |
-| 2 – 6 | Inventory slots |
+| F | Pickaxe (harvest trees = wood, rocks = stone, crates and buildings by material) |
+| 1 – 5 | Inventory slots (all keys can be changed in Settings → Controls) |
 | E | Pick up / open chest / revive teammate |
-| Tab | Inventory (drop items) |
+| Tab | Inventory (drag to reorder, drop items) |
 | B | Emote |
 | M | Fill all materials (test helper) |
 | P | Back to spawn (test helper) |

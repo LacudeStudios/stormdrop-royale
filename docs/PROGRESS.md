@@ -399,3 +399,18 @@ Same island layout; all art rebuilt in Blender with scripts in `tools/blender/`.
 * Seen in the browser: lobby, item shop, matchmaking box. The in-match HUD restyle was not
   screenshotted.
 
+
+### Update: controls, loot, locations, friendly games, bots
+* Slots are keys 1–5, the pickaxe is F. Every key can be rebound in Settings → Controls
+  (saved in the browser; a key already in use swaps over).
+* Inventory (Tab): drag items between slots to reorder; the server does the swap.
+* Floor loot is common to rare only; epic and legendary guns come from chests and supply drops.
+* Six new named locations: Willow Market, Gravel Quarry, Northwind Outpost, Maple Row,
+  Saltwind Shore, Redrock Ranch.
+* Friendly game (party of 2+): a private match for just the party on teams the leader picks.
+  No bots, and no XP, Bolts or stats are saved. Covered by a lobby test.
+* Emote in the lobby (button or B).
+* Bots: tighter aim with target leading and more headshots from skilled bots; they build far
+  more (145 pieces in a 50-bot match vs 13 before), including wall-and-ramp, using any material.
+* Checked in the browser: lobby emote, rebinding. Not yet tried with a real mouse in a match:
+  drag-reorder, the new keys, a friendly game between two real browsers.

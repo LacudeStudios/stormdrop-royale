@@ -315,7 +315,7 @@ export class BotDirector {
     }
 
     // 5. Materials for building fights: chop a nearby tree.
-    if (p.materials.wood < 80) {
+    if (p.materials.wood < 150) {
       const ti = this.findTree(bot, p);
       if (ti >= 0) {
         const t = m.map.trees[ti];
@@ -637,28 +637,43 @@ export class BotDirector {
     // Aim at the chest with an error that grows with distance and shrinks with skill, and
     // tightens the longer it has been tracking this target (first shots miss more).
     if (bot.engagedAt === 0 || this.match.time - bot.engagedAt > 6) bot.engagedAt = this.match.time;
-    const settle = Math.max(0.55, 1.5 - (this.match.time - bot.engagedAt) * 0.35);
-    const err = (0.018 + (1 - bot.skill) * 0.06) * (1 + d / 60) * settle * (bot.crouch ? 0.7 : 1);
-    // Sharp players go for the head sometimes.
-    const head = bot.skill > 0.75 && this.rng() < 0.25;
+    const settle = Math.max(0.45, 1.3 - (this.match.time - bot.engagedAt) * 0.45);
+    const err = (0.011 + (1 - bot.skill) * 0.04) * (1 + d / 80) * settle * (bot.crouch ? 0.7 : 1);
+    // Better bots go for the head more often.
+    const head = this.rng() < (bot.skill > 0.6 ? 0.15 + (bot.skill - 0.6) * 0.9 : 0.05);
     const ty = t.state.y + (t.state.crouching ? 0.8 : head ? 1.6 : 1.2);
-    const r = this.aimAt(p, t.state.x, ty, t.state.z, err);
+    // Lead a moving target a little (as a player tracking them would).
+    const lead = 0.06 + bot.skill * 0.06;
+    const r = this.aimAt(p, t.state.x + t.state.vx * lead, ty, t.state.z + t.state.vz * lead, err);
     this.match.requestFire(p.id, r, 0);
   }
 
   /** Under fire with materials: throw up a wall (or a ramp at someone above) between us. */
   private maybeBuild(bot: Bot, p: MatchPlayer, t: MatchPlayer): void {
     const m = this.match;
-    if (m.time < bot.nextBuildAt || m.time - bot.hurtAt > 0.6) return;
-    if (p.materials.wood < BUILD.cost) return;
-    bot.nextBuildAt = m.time + 1.5 + (1 - bot.skill) * 3;
-    if (this.rng() > 0.35 + bot.skill * 0.5) return;
+    if (m.time < bot.nextBuildAt) return;
+    const mat = p.materials.wood >= BUILD.cost ? 'wood' : p.materials.stone >= BUILD.cost ? 'stone' : p.materials.metal >= BUILD.cost ? 'metal' : null;
+    if (!mat) return;
+    const hurt = m.time - bot.hurtAt < 1.2;
     const s = p.state;
+    const d = Math.hypot(t.state.x - s.x, t.state.z - s.z);
+    const above = t.state.y > s.y + 2.5;
+    // Build when shot at, to take height on someone above, or now and then mid-fight for cover.
+    if (!hurt && !above && this.rng() > 0.15 * bot.skill) return;
+    bot.nextBuildAt = m.time + 0.7 + (1 - bot.skill) * 1.6;
+    if (this.rng() > 0.45 + bot.skill * 0.5) return;
     const yaw = Math.atan2(-(t.state.x - s.x), -(t.state.z - s.z));
-    const type = t.state.y > s.y + 2.5 ? 'ramp' : 'wall';
-    const spec = chooseBuildTarget(type, s, yaw, 0, 0, PLAYER.radius, (x, z) => m.world.terrain.heightAt(x, z),
-      (key) => m.build.pieceInSlot(key) !== undefined);
-    m.requestBuild(p.id, { spec, material: 'wood' });
+    // Ramp toward someone above or at mid range (take height); otherwise a wall, and a
+    // ramp behind it sometimes, the classic wall-and-ramp.
+    const type = above || (d > 12 && d < 40 && this.rng() < 0.35) ? 'ramp' : 'wall';
+    const place = (kind: 'wall' | 'ramp') => {
+      const spec = chooseBuildTarget(kind, s, yaw, 0, 0, PLAYER.radius, (x, z) => m.world.terrain.heightAt(x, z),
+        (key) => m.build.pieceInSlot(key) !== undefined);
+      p.nextPlaceAt = 0;
+      m.requestBuild(p.id, { spec, material: mat });
+    };
+    place(type);
+    if (type === 'wall' && bot.skill > 0.55 && this.rng() < 0.5) place('ramp');
   }
 
   /** A ray from the bot's eye toward a point, with random angular error. */

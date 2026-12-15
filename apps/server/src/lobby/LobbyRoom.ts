@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { Room, type Client } from '@colyseus/core';
+import { Room, matchMaker, type Client } from '@colyseus/core';
 import {
   LOBBY, PARTY_MAX, PARTY_PRIVACY,
   type PartyPrivacy, type PartySummary, type PartyView,
@@ -17,6 +17,7 @@ interface Member {
   level: number;
   look: string;
   ready: boolean;
+  team: number;
   client: Client | null;
   leftAt: number;
 }
@@ -28,6 +29,7 @@ interface Party {
   privacy: PartyPrivacy;
   mode: Mode;
   fill: boolean;
+  friendly: boolean;
   members: Map<string, Member>;
   status: PartyView['status'];
   searches: number;
@@ -85,6 +87,24 @@ export class LobbyRoom extends Room {
       const p = this.leaderParty(c, id);
       if (p && p.status === 'idle') {
         p.fill = !!m.fill;
+        this.publish(p);
+      }
+    });
+    on<{ on?: boolean }>(LOBBY.friendly, (c, id, m) => {
+      const p = this.leaderParty(c, id);
+      if (p && p.status === 'idle') {
+        p.friendly = !!m.on;
+        // Default split: alternate teams, so two friends start as opponents.
+        if (p.friendly) [...p.members.values()].forEach((mm, i) => { mm.team = i % 2; });
+        this.publish(p);
+      }
+    });
+    on<{ id?: string; team?: number }>(LOBBY.team, (c, id, m) => {
+      const p = this.leaderParty(c, id);
+      const who = p?.members.get(String(m.id ?? ''));
+      const team = Number(m.team);
+      if (p && who && p.status === 'idle' && Number.isInteger(team) && team >= 0 && team < PARTY_MAX) {
+        who.team = team;
         this.publish(p);
       }
     });
@@ -189,10 +209,10 @@ export class LobbyRoom extends Room {
 
   private async newParty(leader: string, client: Client | null): Promise<Party> {
     const p: Party = {
-      id: crypto.randomUUID(), code: this.newCode(), leader, privacy: 'private', mode: 'solo', fill: true,
+      id: crypto.randomUUID(), code: this.newCode(), leader, privacy: 'private', mode: 'solo', fill: true, friendly: false,
       members: new Map(), status: 'idle', searches: 0,
     };
-    p.members.set(leader, { id: leader, ...(await this.memberInfo(leader)), ready: false, client, leftAt: client ? 0 : Date.now() });
+    p.members.set(leader, { id: leader, ...(await this.memberInfo(leader)), ready: false, team: 0, client, leftAt: client ? 0 : Date.now() });
     this.parties.set(p.id, p);
     this.byCode.set(p.code, p.id);
     this.partyOf.set(leader, p.id);
@@ -235,7 +255,7 @@ export class LobbyRoom extends Room {
       }
     }
     await this.leaveParty(id, false);
-    target.members.set(id, { id, ...(await this.memberInfo(id)), ready: false, client: c, leftAt: 0 });
+    target.members.set(id, { id, ...(await this.memberInfo(id)), ready: false, team: target.members.size % 2, client: c, leftAt: 0 });
     this.partyOf.set(id, target.id);
     this.publish(target);
   }
@@ -259,7 +279,7 @@ export class LobbyRoom extends Room {
     const p = this.leaderParty(c, id);
     if (!p || p.status !== 'idle') return;
     const members = [...p.members.values()];
-    if (members.length > MODES[p.mode]) {
+    if (!p.friendly && members.length > MODES[p.mode]) {
       c.send(LOBBY.notice, { text: `A party of ${members.length} is too big for ${p.mode}. Pick a bigger mode.` });
       return;
     }
@@ -273,11 +293,53 @@ export class LobbyRoom extends Room {
       c.send(LOBBY.notice, { text: `Waiting for ${notReady.name} to ready up.` });
       return;
     }
+    if (p.friendly) {
+      void this.startFriendly(p, members);
+      return;
+    }
     p.status = 'searching';
     p.searches++;
     const group = `${p.id}:${p.searches}`;
     for (const m of members) m.client!.send(LOBBY.queue, { mode: p.mode, group, size: members.length, fill: p.fill });
     this.publish(p);
+  }
+
+  /**
+   * Friendly game: a private match with only this party, on the teams the leader set.
+   * No bots, and no XP or Bolts (so it can't be farmed). Everyone gets a seat directly.
+   */
+  private async startFriendly(p: Party, members: Member[]): Promise<void> {
+    const used = [...new Set(members.map((m) => m.team))].sort((a, b) => a - b);
+    if (used.length < 2) {
+      this.members(p).forEach((m) => m.client?.send(LOBBY.notice, { text: 'A friendly game needs at least two teams. Put someone on another team.' }));
+      return;
+    }
+    p.status = 'searching';
+    this.publish(p);
+    try {
+      const biggest = Math.max(...used.map((t) => members.filter((m) => m.team === t).length));
+      const mode: Mode = biggest >= 4 ? 'squads' : biggest === 3 ? 'trios' : biggest === 2 ? 'duos' : 'solo';
+      const room = await matchMaker.createRoom('island', {
+        mode, matchmade: true, friendly: true, bots: [], humans: members.length, warmupSeconds: 15, accounts: this.accounts,
+      });
+      for (const m of members) {
+        const team = used.indexOf(m.team);
+        const seat = await matchMaker.reserveSeatFor(room, { name: m.name, team, matchmade: true }, { accountId: m.id });
+        m.client?.send(LOBBY.seat, { seat });
+      }
+      p.status = 'playing';
+      for (const m of members) m.ready = false;
+      this.publish(p);
+    } catch (e) {
+      console.error('[lobby] friendly game failed', e);
+      p.status = 'idle';
+      this.publish(p);
+      for (const m of members) m.client?.send(LOBBY.notice, { text: 'Could not start the friendly game. Try again.' });
+    }
+  }
+
+  private members(p: Party): Member[] {
+    return [...p.members.values()];
   }
 
   private stopSearch(p: Party): void {
@@ -312,10 +374,10 @@ export class LobbyRoom extends Room {
 
   private view(p: Party): PartyView {
     return {
-      id: p.id, code: p.code, privacy: p.privacy, mode: p.mode, fill: p.fill, status: p.status,
+      id: p.id, code: p.code, privacy: p.privacy, mode: p.mode, fill: p.fill, friendly: p.friendly, status: p.status,
       members: [...p.members.values()].map((m) => ({
         id: m.id, name: m.name, level: m.level, look: m.look,
-        ready: m.ready || m.id === p.leader, leader: m.id === p.leader, connected: !!m.client,
+        ready: m.ready || m.id === p.leader, leader: m.id === p.leader, connected: !!m.client, team: m.team,
       })),
     };
   }

@@ -214,6 +214,10 @@ export class NetSession {
     this.room.send(MSG.equip, slot);
   }
 
+  swap(a: number, b: number): void {
+    this.room.send(MSG.swap, [a, b]);
+  }
+
   drop(what: { slot: number } | { ammo: string } | { material: string }): void {
     this.room.send(MSG.drop, what);
   }

@@ -10,6 +10,7 @@ import { LobbyClient } from '../net/LobbyClient.ts';
 import { GAME_MODES, type GameMode, type SearchStatus } from '../net/Matchmaker.ts';
 import type { QualityLevel } from '../game/quality.ts';
 import { CONTROLS, Credit, Logo } from './PauseMenu.tsx';
+import { KEY_ACTIONS, canon, keyFor, keyLabel, onKeysChanged, resetKeys, setKey } from '../game/keybinds.ts';
 
 type Tab = 'lobby' | 'pass' | 'shop' | 'locker' | 'profile' | 'settings';
 const TABS: [Tab, string][] = [
@@ -20,6 +21,8 @@ const PRIVACY_LABEL: Record<PartyPrivacy, string> = { public: 'Public', friends:
 interface Props {
   /** Stand these looks on the island (lineup); null hides it. */
   onLineup: (looks: string[] | null) => void;
+  /** Play this emote clip on your character in the lineup. */
+  onEmote: (clip: string) => void;
   onPractice: () => void;
   quality: QualityLevel;
   onQuality: (q: QualityLevel) => void;
@@ -30,7 +33,7 @@ interface Props {
  * moving between the shop, locker and the rest never drops you from it. All numbers
  * here (Bolts, XP, ownership) come from the server and every action is checked there.
  */
-export function Lobby({ onLineup, onPractice, quality, onQuality }: Props) {
+export function Lobby({ onLineup, onEmote, onPractice, quality, onQuality }: Props) {
   const [tab, setTab] = useState<Tab>('lobby');
   const [data, setData] = useState<LobbyData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -93,6 +96,20 @@ export function Lobby({ onLineup, onPractice, quality, onQuality }: Props) {
   }, [say]);
 
   const profile = data?.profile ?? null;
+  // Emote in the lobby with your equipped emote (button or the emote key).
+  const emoteNow = useCallback(() => {
+    const id = profile?.loadout.emote;
+    onEmote((id && COSMETIC.get(id)?.clip) || 'dance');
+  }, [profile, onEmote]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
+      if (canon(e.code) === 'KeyB' && !e.repeat) emoteNow();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [emoteNow]);
   const me = party?.members.find((m) => m.id === profile?.id);
   const isLeader = !!me?.leader;
 
@@ -182,6 +199,7 @@ export function Lobby({ onLineup, onPractice, quality, onQuality }: Props) {
         {tab === 'settings' && <SettingsTab quality={quality} onQuality={onQuality} onProfile={updateProfile} say={say} />}
       </main>
       <footer className="lobby-footer">
+        <button className="lobby-emote" onClick={emoteNow}><kbd>{keyLabel(keyFor('emote'))}</kbd>Emote</button>
         <span>In a match:</span>
         <span><kbd>E</kbd>Pick up</span>
         <span><kbd>Tab</kbd>Inventory</span>
@@ -203,7 +221,7 @@ function LobbyTab({ party, list, me, isLeader, search, searching, lobby, data, o
   const [showBrowse, setShowBrowse] = useState(false);
   const mine = party?.members.find((m) => m.id === me);
   const busy = party?.status !== 'idle';
-  const tooBig = party ? party.members.length > (GAME_MODES.find((m) => m.id === party.mode)?.size ?? 1) : false;
+  const tooBig = !party?.friendly && party ? party.members.length > (GAME_MODES.find((m) => m.id === party.mode)?.size ?? 1) : false;
 
   useEffect(() => {
     if (!showBrowse || !lobby) return;
@@ -227,6 +245,10 @@ function LobbyTab({ party, list, me, isLeader, search, searching, lobby, data, o
                       <b>{m.name}{m.leader && <i className="crown" title="Party leader">LEADER</i>}</b>
                       <small>Level {m.level}{m.connected ? '' : ' · reconnecting…'}</small>
                     </span>
+                    {party.friendly && (
+                      <button className={`team-chip t${m.team}`} disabled={!isLeader || busy} title={isLeader ? 'Change team' : 'The leader picks teams'}
+                        onClick={() => lobby?.team(m.id, (m.team + 1) % Math.max(2, party.members.length))}>Team {m.team + 1}</button>
+                    )}
                     <span className={`ready ${m.ready ? 'on' : ''}`}>{m.leader ? '' : m.ready ? 'Ready' : 'Not ready'}</span>
                     {isLeader && m.id !== me && !busy && <button className="mini danger" onClick={() => lobby?.kick(m.id)} title="Remove from party">Remove</button>}
                   </li>
@@ -298,15 +320,24 @@ function LobbyTab({ party, list, me, isLeader, search, searching, lobby, data, o
       </section>
 
       <section className="lobby-play">
-        <div className="mode-select compact" role="radiogroup" aria-label="Game mode">
+        {!party?.friendly && <div className="mode-select compact" role="radiogroup" aria-label="Game mode">
           {GAME_MODES.map((m) => (
             <button key={m.id} role="radio" aria-checked={party?.mode === m.id} className={party?.mode === m.id ? 'active' : ''}
               disabled={!isLeader || busy} onClick={() => lobby?.mode(m.id as GameMode)} title={isLeader ? '' : 'The party leader picks the mode'}>
               <b>{m.label}</b><small>{m.size === 1 ? 'Just you' : `Teams of ${m.size}`}</small>
             </button>
           ))}
-        </div>
-        {party && party.members.length >= 2 && party.mode !== 'solo' && (
+        </div>}
+        {party && party.members.length >= 2 && (
+          <div className="friendly-toggle segmented" role="radiogroup" aria-label="Match type">
+            <button role="radio" aria-checked={!party.friendly} className={!party.friendly ? 'active' : ''} disabled={!isLeader || busy}
+              onClick={() => lobby?.friendly(false)} title="Matchmaking with other players and bots"><span>Battle royale</span></button>
+            <button role="radio" aria-checked={party.friendly} className={party.friendly ? 'active' : ''} disabled={!isLeader || busy}
+              onClick={() => lobby?.friendly(true)} title="A private match for just your party, on the teams you pick"><span>Friendly game</span></button>
+          </div>
+        )}
+        {party?.friendly && <p className="fine friendly-note">Just your party, no bots, no XP. {isLeader ? 'Click a member’s team to move them.' : 'The leader picks the teams.'}</p>}
+        {party && party.members.length >= 2 && party.mode !== 'solo' && !party.friendly && (
           <div className="fill-toggle segmented" role="radiogroup" aria-label="Fill">
             <button role="radio" aria-checked={party.fill} className={party.fill ? 'active' : ''} disabled={!isLeader || busy}
               onClick={() => lobby?.fill(true)} title={isLeader ? 'Fill empty places with other players' : 'The party leader chooses'}><span>Fill</span></button>
@@ -327,7 +358,7 @@ function LobbyTab({ party, list, me, isLeader, search, searching, lobby, data, o
           </div>
         ) : isLeader ? (
           <button className="play-button" disabled={!party || busy || tooBig} onClick={() => lobby?.play()}>
-            <span><em>Play</em><small>{GAME_MODES.find((m) => m.id === party?.mode)?.label ?? 'Solo'} · {party?.members.filter((x) => x.ready || x.leader).length ?? 1} of {party?.members.length ?? 1} ready</small></span>
+            <span><em>Play</em><small>{party?.friendly ? 'Friendly' : GAME_MODES.find((m) => m.id === party?.mode)?.label ?? 'Solo'} · {party?.members.filter((x) => x.ready || x.leader).length ?? 1} of {party?.members.length ?? 1} ready</small></span>
           </button>
         ) : (
           <button className={`play-button ${mine?.ready ? 'is-ready' : ''}`} disabled={!party || busy} onClick={() => lobby?.ready(!mine?.ready)}>
@@ -609,6 +640,7 @@ function SettingsTab({ quality, onQuality, onProfile, say }: {
   };
   return (
     <section className="lobby-settings">
+      <KeybindPanel />
       <div className="panel cut">
         <h2>Sound</h2>
         {([['master', 'Master volume'], ['music', 'Lobby music'], ['sfx', 'Sound effects']] as const).map(([k, label]) => (
@@ -699,5 +731,44 @@ function FullscreenButton() {
     <button className="fullscreen-btn" onClick={click} title={embedded ? 'Open the game in its own tab' : on ? 'Exit fullscreen' : 'Fullscreen'}>
       {embedded ? 'Open full screen' : on ? 'Exit fullscreen' : 'Fullscreen'}
     </button>
+  );
+}
+
+/** Settings: click an action, press a key to bind it. Esc cancels; keys already in use swap. */
+function KeybindPanel() {
+  const [, bump] = useState(0);
+  const [listening, setListening] = useState<string | null>(null);
+  useEffect(() => onKeysChanged(() => bump((n) => n + 1)), []);
+  useEffect(() => {
+    if (!listening) return;
+    const onKey = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.code !== 'Escape' && e.code !== 'KeyP' && e.code !== 'KeyM') setKey(listening, e.code);
+      setListening(null);
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [listening]);
+  const groups = ['Move', 'Build', 'Items', 'Other'] as const;
+  return (
+    <div className="panel cut keybinds">
+      <h2>Controls</h2>
+      <p className="fine">Click an action, then press the key you want. A key already in use swaps over. Esc cancels.</p>
+      <div className="kb-groups">
+        {groups.map((g) => (
+          <div key={g} className="kb-group">
+            <h3>{g}</h3>
+            {KEY_ACTIONS.filter((a) => a.group === g).map((a) => (
+              <button key={a.id} className={`kb-row ${listening === a.id ? 'listening' : ''}`} onClick={() => setListening(listening === a.id ? null : a.id)}>
+                <span>{a.label}</span>
+                <kbd>{listening === a.id ? 'Press a key…' : keyLabel(keyFor(a.id))}</kbd>
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+      <button className="btn-cut ghost" onClick={() => resetKeys()}>Reset to defaults</button>
+    </div>
   );
 }

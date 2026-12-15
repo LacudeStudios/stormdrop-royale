@@ -97,6 +97,7 @@ export function App() {
   const lineup = useCallback((looks: string[] | null) => {
     gameRef.current?.setShowcase(looks);
   }, []);
+  const lobbyEmote = useCallback((clip: string) => gameRef.current?.lobbyEmote(clip), []);
 
   // Leave the match for good: back to the lobby (the party is waiting there).
   const leave = useCallback(async () => {
@@ -141,7 +142,7 @@ export function App() {
         </div>
       )}
       {menuOpen && !error && ready && !inMatch && (
-        <Lobby onLineup={lineup} onPractice={play} quality={quality} onQuality={changeQuality} />
+        <Lobby onLineup={lineup} onEmote={lobbyEmote} onPractice={play} quality={quality} onQuality={changeQuality} />
       )}
       {lockFailed && !inMatch && menuOpen && ready && (
         <div className="lobby-lockfail notice">The browser didn&apos;t capture the mouse. Wait a second and try again, in a normal Chrome, Edge or Firefox tab.</div>
