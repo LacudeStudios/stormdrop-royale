@@ -1,7 +1,23 @@
 # Stormdrop Royale
 
 A browser-based battle royale with building, squads and bots. It needs no downloads
-and is built to run on modest hardware
+and is built to run on modest hardware.
+
+**Play now: https://lacudestudios.github.io/stormdrop-royale/**
+(the first visit after a quiet spell can take up to a minute while the server wakes up)
+
+Developed by Lacude Studios · B.OLI
+
+## Features
+* **Real multiplayer:** up to 50 players per match on a server that decides everything (movement, damage, building, loot).
+* **Matchmaking:** Solo, Duos, Trios and Squads; bots fill the match after 15 seconds. Parties stay together, with Fill / No fill.
+* **Battle royale:** a battle bus drop with skydive and glider, a shrinking storm, chests, floor loot and supply drops.
+* **Combat:** 9 guns across 5 rarities, scopes, knock-down and revive in team modes, healing items.
+* **Building:** walls, floors, ramps and roofs in wood, stone and metal; harvest any tree, rock or house.
+* **Bots:** they loot, fight, build cover, revive teammates and outrun the storm.
+* **Lobby:** parties with codes and privacy settings, accounts, XP and levels, Bolts, a Battle Pass, a rotating Item Shop and a Locker.
+* **Look:** realistic characters with random default looks, motion-captured animation, sun, lens flare, bloom and god rays; 3 graphics levels.
+* **UI:** designed in Figma first (tokens, components, lobby, HUD and shop screens), then built to match.
 
 
 ## Quick start
@@ -28,7 +44,9 @@ match starts with bots after 15 seconds. "Walk around the practice island" skips
 | R | Reload (weapon) / rotate ramp (building) |
 | 1 or F | Pickaxe (harvest trees = wood, rocks = stone, crates and buildings by material) |
 | 2 – 6 | Inventory slots |
-| E | Pick up |
+| E | Pick up / open chest / revive teammate |
+| Tab | Inventory (drop items) |
+| B | Emote |
 | M | Fill all materials (test helper) |
 | P | Back to spawn (test helper) |
 | Esc | Pause / release mouse |
@@ -56,3 +74,5 @@ skips the server.
 * [Architecture](docs/ARCHITECTURE.md): structure and key decisions
 * [Roadmap and risks](docs/ROADMAP.md): the 8 stages and known technical challenges
 * [Progress](docs/PROGRESS.md): what is done, how it was tested, and known issues
+* [Deploying](docs/DEPLOY.md): GitHub Pages for the game page, Render for the server
+* [Credits](CREDITS.md): third-party models, animations and their licences

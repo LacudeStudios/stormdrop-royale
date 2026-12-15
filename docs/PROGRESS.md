@@ -389,3 +389,13 @@ Same island layout; all art rebuilt in Blender with scripts in `tools/blender/`.
   * The server decides everything. Covered by a unit test; the crate, canopy, beam and notice
     were seen in the browser.
 
+### Update: UI redesign (Figma)
+* The UI was designed in a Figma file first: colour, spacing and radius tokens, text styles,
+  components (button, nav tab, mode card, item card, hotbar slot, stat bar, party member) and
+  three screens (lobby, match HUD, item shop).
+* The game's styles follow it: graphite glass panels, rounded corners, a single cyan accent, a
+  white Play button showing the mode and ready count, rarity-line item cards, and thin pill bars
+  and rounded slots in the HUD.
+* Seen in the browser: lobby, item shop, matchmaking box. The in-match HUD restyle was not
+  screenshotted.
+
