@@ -327,7 +327,7 @@ function LobbyTab({ party, list, me, isLeader, search, searching, lobby, data, o
           </div>
         ) : isLeader ? (
           <button className="play-button" disabled={!party || busy || tooBig} onClick={() => lobby?.play()}>
-            <span><em>Play</em></span>
+            <span><em>Play</em><small>{GAME_MODES.find((m) => m.id === party?.mode)?.label ?? 'Solo'} · {party?.members.filter((x) => x.ready || x.leader).length ?? 1} of {party?.members.length ?? 1} ready</small></span>
           </button>
         ) : (
           <button className={`play-button ${mine?.ready ? 'is-ready' : ''}`} disabled={!party || busy} onClick={() => lobby?.ready(!mine?.ready)}>
