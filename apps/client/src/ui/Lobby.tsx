@@ -247,8 +247,7 @@ function LobbyTab({ party, list, me, isLeader, search, searching, lobby, data, o
                       <small>Level {m.level}{m.connected ? '' : ' · reconnecting…'}</small>
                     </span>
                     {party.friendly && (
-                      <button className={`team-chip t${m.team}`} disabled={!isLeader || busy} title={isLeader ? 'Change team' : 'The leader picks teams'}
-                        onClick={() => lobby?.team(m.id, (m.team + 1) % Math.min(FRIENDLY_TEAMS, Math.max(2, party.members.length)))}>Team {m.team + 1}</button>
+                      <span className={`team-chip t${m.team}`}>Team {m.team + 1}</span>
                     )}
                     <span className={`ready ${m.ready ? 'on' : ''}`}>{m.leader ? '' : m.ready ? 'Ready' : 'Not ready'}</span>
                     {isLeader && m.id !== me && !busy && <button className="mini danger" onClick={() => lobby?.kick(m.id)} title="Remove from party">Remove</button>}
@@ -306,7 +305,7 @@ function LobbyTab({ party, list, me, isLeader, search, searching, lobby, data, o
           </div>
         )}
 
-        <div className="panel cut">
+        {party?.friendly ? <TeamSelect party={party} me={me} isLeader={isLeader} busy={busy} lobby={lobby} /> : <div className="panel cut">
           <h2>Daily challenges</h2>
           <ul className="challenges">
             {data.challenges.map((c) => (
@@ -317,7 +316,7 @@ function LobbyTab({ party, list, me, isLeader, search, searching, lobby, data, o
               </li>
             ))}
           </ul>
-        </div>
+        </div>}
       </section>
 
       <section className="lobby-play">
@@ -337,7 +336,7 @@ function LobbyTab({ party, list, me, isLeader, search, searching, lobby, data, o
               onClick={() => lobby?.friendly(true)} title="A private match for just your party, on the teams you pick"><span>Friendly game</span></button>
           </div>
         )}
-        {party?.friendly && <p className="fine friendly-note">Just your party, no bots, no XP. {isLeader ? 'Click a member’s team to move them.' : 'The leader picks the teams.'}</p>}
+        {party?.friendly && <p className="fine friendly-note">Just your party, no bots, no XP. Pick teams in the Teams panel.</p>}
         {party && party.members.length >= 2 && party.mode !== 'solo' && !party.friendly && (
           <div className="fill-toggle segmented" role="radiogroup" aria-label="Fill">
             <button role="radio" aria-checked={party.fill} className={party.fill ? 'active' : ''} disabled={!isLeader || busy}
@@ -770,6 +769,62 @@ function KeybindPanel() {
         ))}
       </div>
       <button className="btn-cut ghost" onClick={() => resetKeys()}>Reset to defaults</button>
+    </div>
+  );
+}
+
+const TEAM_COLORS = ['#4cc9f0', '#ff6b6b', '#ffd166', '#7bd88f', '#c77dff', '#ff9f43', '#f78fb3', '#a0aec0'];
+
+/**
+ * Friendly game team select: one card per team. Everyone can join a team themselves; the
+ * leader can also drag anyone between teams and add or remove teams. The server checks it all.
+ */
+function TeamSelect({ party, me, isLeader, busy, lobby }: { party: PartyView; me: string | undefined; isLeader: boolean; busy: boolean; lobby: LobbyClient | null }) {
+  const [drag, setDrag] = useState<string | null>(null);
+  const [over, setOver] = useState<number | null>(null);
+  const teams = Array.from({ length: party.teams }, (_, t) => party.members.filter((m) => m.team === t));
+  const used = teams.filter((t) => t.length > 0).length;
+  const shuffle = () => {
+    const ids = party.members.map((m) => m.id).sort(() => Math.random() - 0.5);
+    ids.forEach((id, i) => lobby?.team(id, i % party.teams));
+  };
+  const canMove = (id: string) => !busy && (isLeader || id === me);
+  return (
+    <div className="panel cut team-select">
+      <h2>Teams <span className="party-size">{used} in play</span></h2>
+      <div className="team-grid">
+        {teams.map((list, t) => {
+          const mine = list.some((m) => m.id === me);
+          return (
+            <div key={t} className={`team-card ${over === t ? 'drop' : ''} ${mine ? 'mine' : ''}`} style={{ ['--tc' as string]: TEAM_COLORS[t] }}
+              onDragOver={(e) => { if (drag) { e.preventDefault(); setOver(t); } }}
+              onDragLeave={() => setOver((o) => (o === t ? null : o))}
+              onDrop={(e) => { e.preventDefault(); if (drag) lobby?.team(drag, t); setDrag(null); setOver(null); }}>
+              <header><i /><b>Team {t + 1}</b><small>{list.length}</small></header>
+              <ul>
+                {list.map((m) => (
+                  <li key={m.id} className={m.id === me ? 'me' : ''} draggable={canMove(m.id)}
+                    onDragStart={(e) => { setDrag(m.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', m.id); }}
+                    onDragEnd={() => { setDrag(null); setOver(null); }}>
+                    <span className="avatar" style={{ background: avatarColor(m.look) }}>{m.name.slice(0, 1).toUpperCase()}</span>
+                    <span className="tname">{m.name}{m.leader && <em>Leader</em>}</span>
+                  </li>
+                ))}
+                {list.length === 0 && <li className="empty">Empty</li>}
+              </ul>
+              {!mine && !busy && <button className="team-join" onClick={() => me && lobby?.team(me, t)}>Join team {t + 1}</button>}
+            </div>
+          );
+        })}
+      </div>
+      {isLeader && (
+        <div className="team-tools">
+          <button className="mini" disabled={busy || party.teams <= 2} onClick={() => lobby?.teams(party.teams - 1)}>− Team</button>
+          <button className="mini" disabled={busy || party.teams >= FRIENDLY_TEAMS} onClick={() => lobby?.teams(party.teams + 1)}>+ Team</button>
+          <button className="mini" disabled={busy} onClick={shuffle}>Shuffle</button>
+        </div>
+      )}
+      <p className="fine">{isLeader ? 'Drag players between teams, or click Join. Needs at least two teams with players.' : 'Click Join to switch team. The leader can move anyone.'}</p>
     </div>
   );
 }

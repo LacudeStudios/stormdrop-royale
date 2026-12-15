@@ -30,6 +30,7 @@ interface Party {
   mode: Mode;
   fill: boolean;
   friendly: boolean;
+  teams: number;
   members: Map<string, Member>;
   status: PartyView['status'];
   searches: number;
@@ -99,18 +100,33 @@ export class LobbyRoom extends Room {
         }
         p.friendly = !!m.on;
         // Default split: alternate teams, so two friends start as opponents.
-        if (p.friendly) [...p.members.values()].forEach((mm, i) => { mm.team = i % 2; });
+        if (p.friendly) { p.teams = Math.max(2, p.teams); [...p.members.values()].forEach((mm, i) => { mm.team = i % 2; }); }
         this.publish(p);
       }
     });
     on<{ id?: string; team?: number }>(LOBBY.team, (c, id, m) => {
-      const p = this.leaderParty(c, id);
-      const who = p?.members.get(String(m.id ?? ''));
+      const p = this.partyFor(id);
+      const target = String(m.id ?? id);
+      // Anyone can pick their own team; only the leader moves other people.
+      if (!p || (target !== id && p.leader !== id)) {
+        if (p) c.send(LOBBY.notice, { text: 'Only the party leader can move other players.' });
+        return;
+      }
+      const who = p.members.get(target);
       const team = Number(m.team);
-      if (p && who && p.status === 'idle' && Number.isInteger(team) && team >= 0 && team < FRIENDLY_TEAMS) {
+      if (who && p.friendly && p.status === 'idle' && Number.isInteger(team) && team >= 0 && team < p.teams) {
         who.team = team;
         this.publish(p);
       }
+    });
+    on<{ count?: number }>(LOBBY.teams, (c, id, m) => {
+      const p = this.leaderParty(c, id);
+      const n = Number(m.count);
+      if (!p || !p.friendly || p.status !== 'idle' || !Number.isInteger(n) || n < 2 || n > FRIENDLY_TEAMS) return;
+      p.teams = n;
+      // Anyone on a team that no longer exists moves to the last one.
+      for (const mm of p.members.values()) if (mm.team >= n) mm.team = n - 1;
+      this.publish(p);
     });
     on<{ ready?: boolean }>(LOBBY.ready, (_c, id, m) => {
       const p = this.partyFor(id);
@@ -213,7 +229,7 @@ export class LobbyRoom extends Room {
 
   private async newParty(leader: string, client: Client | null): Promise<Party> {
     const p: Party = {
-      id: crypto.randomUUID(), code: this.newCode(), leader, privacy: 'private', mode: 'solo', fill: true, friendly: false,
+      id: crypto.randomUUID(), code: this.newCode(), leader, privacy: 'private', mode: 'solo', fill: true, friendly: false, teams: 2,
       members: new Map(), status: 'idle', searches: 0,
     };
     p.members.set(leader, { id: leader, ...(await this.memberInfo(leader)), ready: false, team: 0, client, leftAt: client ? 0 : Date.now() });
@@ -259,7 +275,7 @@ export class LobbyRoom extends Room {
       }
     }
     await this.leaveParty(id, false);
-    target.members.set(id, { id, ...(await this.memberInfo(id)), ready: false, team: target.members.size % 2, client: c, leftAt: 0 });
+    target.members.set(id, { id, ...(await this.memberInfo(id)), ready: false, team: target.members.size % Math.max(2, target.teams), client: c, leftAt: 0 });
     // Too many for matchmaking: the party switches to friendly games.
     if (target.members.size > QUEUE_PARTY_MAX && !target.friendly) {
       target.friendly = true;
@@ -383,7 +399,7 @@ export class LobbyRoom extends Room {
 
   private view(p: Party): PartyView {
     return {
-      id: p.id, code: p.code, privacy: p.privacy, mode: p.mode, fill: p.fill, friendly: p.friendly, status: p.status,
+      id: p.id, code: p.code, privacy: p.privacy, mode: p.mode, fill: p.fill, friendly: p.friendly, teams: p.teams, status: p.status,
       members: [...p.members.values()].map((m) => ({
         id: m.id, name: m.name, level: m.level, look: m.look,
         ready: m.ready || m.id === p.leader, leader: m.id === p.leader, connected: !!m.client, team: m.team,

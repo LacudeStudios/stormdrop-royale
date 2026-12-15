@@ -416,3 +416,6 @@ Same island layout; all art rebuilt in Blender with scripts in `tools/blender/`.
   drag-reorder, the new keys, a friendly game between two real browsers.
 * Parties hold up to 16. Above 4 the party switches to friendly games only (battle royale
   queues take at most a squad); friendly games can have up to 8 teams. Covered by a lobby test.
+* Team select panel for friendly games: a card per team (2-8, leader adds/removes), players
+  join a team themselves, the leader drags anyone between teams or shuffles. Seen in the
+  browser with three players; Play put the leader into the match on the chosen team.

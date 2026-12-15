@@ -999,3 +999,27 @@ input { border-radius: var(--r-md) !important; }
 .friendly-note { margin: 0; color: var(--text-muted, #8b93a1); }
 .kb-row kbd { color: #f2f4f7 !important; font-size: 12px !important; background: rgba(10,11,14,0.85) !important; line-height: 1.4; } .kb-row.listening kbd { color: #4cc9f0 !important; }
 .party-list { max-height: 300px; overflow-y: auto; }
+
+/* Friendly game: team select */
+.team-select .team-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-height: 340px; overflow-y: auto; padding-right: 2px; }
+.team-card { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 10px; background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.08); border-top: 3px solid var(--tc); transition: background .12s, border-color .12s; }
+.team-card.mine { background: color-mix(in srgb, var(--tc) 12%, transparent); }
+.team-card.drop { border-color: var(--tc); background: color-mix(in srgb, var(--tc) 18%, transparent); }
+.team-card header { display: flex; align-items: center; gap: 6px; }
+.team-card header i { width: 8px; height: 8px; border-radius: 50%; background: var(--tc); box-shadow: 0 0 8px var(--tc); }
+.team-card header b { flex: 1; font: 600 14px var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--tc); }
+.team-card header small { color: #8b93a1; font-size: 12px; }
+.team-card ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; min-height: 30px; }
+.team-card li { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 6px; background: rgba(10,11,14,0.55); font-size: 13px; }
+.team-card li[draggable="true"] { cursor: grab; }
+.team-card li.me { outline: 1px solid var(--tc); }
+.team-card li.empty { justify-content: center; color: #5d6472; font-size: 12px; background: none; border: 1px dashed rgba(255,255,255,0.12); }
+.team-card li .avatar { width: 20px; height: 20px; font-size: 11px; }
+.team-card .tname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-card .tname em { margin-left: 6px; font-style: normal; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: #8b93a1; }
+.team-join { cursor: pointer; border-radius: 6px; padding: 4px 0; border: 1px solid var(--tc); background: none; color: var(--tc);
+  font: 600 11px var(--font-display); letter-spacing: 0.1em; text-transform: uppercase; }
+.team-join:hover { background: color-mix(in srgb, var(--tc) 18%, transparent); }
+.team-tools { display: flex; gap: 6px; margin-top: 8px; }
+.lobby-left { max-height: calc(100vh - 120px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; } .team-select .team-grid { max-height: none; }

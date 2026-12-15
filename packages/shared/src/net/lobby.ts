@@ -32,10 +32,12 @@ export const LOBBY = {
   refresh: 'refresh',
   /** leader: friendly game on/off ({ on }): a private match for just the party. */
   friendly: 'friendly',
-  /** leader: put a member on a team in a friendly game ({ id, team } with team 0-3). */
+  /** Friendly game team pick ({ id, team }): the leader moves anyone, others only themselves. */
   team: 'team',
   /** server -> client: your seat in a friendly game ({ seat }). */
   seat: 'seat',
+  /** leader: how many teams the friendly game has ({ count }, 2-8). */
+  teams: 'teams',
   /** client -> server: matchmaking outcome for the party ({ state }). */
   searchState: 'search',
 } as const;
@@ -71,6 +73,8 @@ export interface PartyView {
   fill: boolean;
   /** Friendly game: the party plays its own private match with its own teams, no bots, no XP. */
   friendly: boolean;
+  /** Teams in the friendly game (2-8). */
+  teams: number;
   members: PartyMemberView[];
   /** 'idle' | 'searching' (matchmaking) | 'playing' (in a match). */
   status: 'idle' | 'searching' | 'playing';

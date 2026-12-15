@@ -80,6 +80,7 @@ export class LobbyClient {
   fill(on: boolean): void { this.send(LOBBY.fill, { fill: on }); }
   friendly(on: boolean): void { this.send(LOBBY.friendly, { on }); }
   team(id: string, team: number): void { this.send(LOBBY.team, { id, team }); }
+  teams(count: number): void { this.send(LOBBY.teams, { count }); }
   ready(r: boolean): void { this.send(LOBBY.ready, { ready: r }); }
   play(): void { this.send(LOBBY.play); }
   cancel(): void { this.send(LOBBY.cancel); }

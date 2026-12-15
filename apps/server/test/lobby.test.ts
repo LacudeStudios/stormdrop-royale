@@ -77,8 +77,18 @@ describe('parties in the lobby (real WebSockets + in-memory Postgres)', () => {
     await until(() => a.notices.some((n) => /two teams/.test(n)));
     expect(seats.length).toBe(0);
     // Back on separate teams: both get a seat in a new match.
-    a.room.send(LOBBY.team, { id: b.id, team: 3 });
+    // Team 4 doesn't exist until the leader adds teams.
+    b.room.send(LOBBY.team, { id: b.id, team: 3 });
+    await sleep(150);
+    expect(new Set(a.party()!.members.map((m) => m.team)).size).toBe(1);
+    a.room.send(LOBBY.teams, { count: 4 });
+    await until(() => a.party()!.teams === 4);
+    // A member can't move the leader, but can pick their own team.
+    b.room.send(LOBBY.team, { id: a.id, team: 2 });
+    await until(() => b.notices.some((n) => /Only the party leader/.test(n)));
+    b.room.send(LOBBY.team, { id: b.id, team: 3 });
     await until(() => new Set(a.party()!.members.map((m) => m.team)).size === 2);
+    expect(a.party()!.members.find((m) => m.id === b.id)!.team).toBe(3);
     a.room.send(LOBBY.play);
     expect(await until(() => seats.length === 2, 5000)).toBe(true);
     expect(a.queued.length).toBe(0);
