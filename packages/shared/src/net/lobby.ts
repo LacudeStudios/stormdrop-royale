@@ -42,7 +42,12 @@ export const LOBBY = {
 
 export type PartyPrivacy = 'public' | 'friends' | 'private';
 export const PARTY_PRIVACY: PartyPrivacy[] = ['public', 'friends', 'private'];
-export const PARTY_MAX = 4;
+/** Biggest party. Parties above QUEUE_PARTY_MAX can only play friendly games. */
+export const PARTY_MAX = 16;
+/** Biggest party that can queue for a battle royale (a squad). */
+export const QUEUE_PARTY_MAX = 4;
+/** Most teams in a friendly game. */
+export const FRIENDLY_TEAMS = 8;
 
 export interface PartyMemberView {
   id: string;

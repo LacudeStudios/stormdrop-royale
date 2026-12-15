@@ -86,6 +86,23 @@ describe('parties in the lobby (real WebSockets + in-memory Postgres)', () => {
     await b.room.leave();
   });
 
+  it('parties above 4 can only play friendly games', async () => {
+    const ps = [await join('Big0')];
+    for (let i = 1; i < 6; i++) {
+      const p = await join(`Big${i}`);
+      p.room.send(LOBBY.join, { code: ps[0].party()!.code });
+      ps.push(p);
+      await until(() => ps[0].party()!.members.length === i + 1);
+      if (i === 3) expect(ps[0].party()!.friendly).toBe(false);
+    }
+    expect(ps[0].party()!.members.length).toBe(6);
+    expect(ps[0].party()!.friendly).toBe(true);
+    ps[0].room.send(LOBBY.friendly, { on: false });
+    await until(() => ps[0].notices.some((n) => /only play friendly/.test(n)));
+    expect(ps[0].party()!.friendly).toBe(true);
+    for (const p of ps) await p.room.leave();
+  });
+
   it('rejects clients that are not signed in', async () => {
     await expect(new Client(`ws://localhost:${PORT}`).joinOrCreate(LOBBY_ROOM, {})).rejects.toBeTruthy();
   });

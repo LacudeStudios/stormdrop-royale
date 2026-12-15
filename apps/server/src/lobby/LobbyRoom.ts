@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { Room, matchMaker, type Client } from '@colyseus/core';
 import {
-  LOBBY, PARTY_MAX, PARTY_PRIVACY,
+  FRIENDLY_TEAMS, LOBBY, PARTY_MAX, PARTY_PRIVACY, QUEUE_PARTY_MAX,
   type PartyPrivacy, type PartySummary, type PartyView,
 } from '@stormdrop/shared';
 import type { Accounts } from '../accounts/Accounts.ts';
@@ -93,6 +93,10 @@ export class LobbyRoom extends Room {
     on<{ on?: boolean }>(LOBBY.friendly, (c, id, m) => {
       const p = this.leaderParty(c, id);
       if (p && p.status === 'idle') {
+        if (!m.on && p.members.size > QUEUE_PARTY_MAX) {
+          c.send(LOBBY.notice, { text: `Parties of more than ${QUEUE_PARTY_MAX} can only play friendly games.` });
+          return;
+        }
         p.friendly = !!m.on;
         // Default split: alternate teams, so two friends start as opponents.
         if (p.friendly) [...p.members.values()].forEach((mm, i) => { mm.team = i % 2; });
@@ -103,7 +107,7 @@ export class LobbyRoom extends Room {
       const p = this.leaderParty(c, id);
       const who = p?.members.get(String(m.id ?? ''));
       const team = Number(m.team);
-      if (p && who && p.status === 'idle' && Number.isInteger(team) && team >= 0 && team < PARTY_MAX) {
+      if (p && who && p.status === 'idle' && Number.isInteger(team) && team >= 0 && team < FRIENDLY_TEAMS) {
         who.team = team;
         this.publish(p);
       }
@@ -256,6 +260,11 @@ export class LobbyRoom extends Room {
     }
     await this.leaveParty(id, false);
     target.members.set(id, { id, ...(await this.memberInfo(id)), ready: false, team: target.members.size % 2, client: c, leftAt: 0 });
+    // Too many for matchmaking: the party switches to friendly games.
+    if (target.members.size > QUEUE_PARTY_MAX && !target.friendly) {
+      target.friendly = true;
+      [...target.members.values()].forEach((mm, i) => { mm.team = i % 2; });
+    }
     this.partyOf.set(id, target.id);
     this.publish(target);
   }

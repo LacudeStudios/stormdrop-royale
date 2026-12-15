@@ -414,3 +414,5 @@ Same island layout; all art rebuilt in Blender with scripts in `tools/blender/`.
   more (145 pieces in a 50-bot match vs 13 before), including wall-and-ramp, using any material.
 * Checked in the browser: lobby emote, rebinding. Not yet tried with a real mouse in a match:
   drag-reorder, the new keys, a friendly game between two real browsers.
+* Parties hold up to 16. Above 4 the party switches to friendly games only (battle royale
+  queues take at most a squad); friendly games can have up to 8 teams. Covered by a lobby test.

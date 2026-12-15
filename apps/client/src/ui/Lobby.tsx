@@ -2,7 +2,7 @@ import { sound, type Volumes } from '../game/audio/Sound.ts';
 import { usePortrait } from './portraits.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  COSMETIC, COSMETICS, PARTY_MAX, WRAP_IDS, encodeLook, levelFor, passTier,
+  COSMETIC, COSMETICS, FRIENDLY_TEAMS, PARTY_MAX, QUEUE_PARTY_MAX, WRAP_IDS, encodeLook, levelFor, passTier,
   type Cosmetic, type PartyPrivacy, type PartySummary, type PartyView,
 } from '@stormdrop/shared';
 import { api, ApiError, ensureAccount, type LobbyData, type Profile } from '../net/account.ts';
@@ -118,7 +118,8 @@ export function Lobby({ onLineup, onEmote, onPractice, quality, onQuality }: Pro
     if (!party || !profile) return null;
     const mine = party.members.find((m) => m.id === profile.id);
     const others = party.members.filter((m) => m.id !== profile.id).map((m) => m.look);
-    return [preview ?? mine?.look ?? '', ...others].filter(Boolean);
+    // The island lineup shows up to 8 (you and the first 7 others).
+    return [preview ?? mine?.look ?? '', ...others.slice(0, 7)].filter(Boolean);
   }, [party, profile, preview]);
   useEffect(() => {
     onLineup(lineup && lineup.length ? lineup : null);
@@ -247,7 +248,7 @@ function LobbyTab({ party, list, me, isLeader, search, searching, lobby, data, o
                     </span>
                     {party.friendly && (
                       <button className={`team-chip t${m.team}`} disabled={!isLeader || busy} title={isLeader ? 'Change team' : 'The leader picks teams'}
-                        onClick={() => lobby?.team(m.id, (m.team + 1) % Math.max(2, party.members.length))}>Team {m.team + 1}</button>
+                        onClick={() => lobby?.team(m.id, (m.team + 1) % Math.min(FRIENDLY_TEAMS, Math.max(2, party.members.length)))}>Team {m.team + 1}</button>
                     )}
                     <span className={`ready ${m.ready ? 'on' : ''}`}>{m.leader ? '' : m.ready ? 'Ready' : 'Not ready'}</span>
                     {isLeader && m.id !== me && !busy && <button className="mini danger" onClick={() => lobby?.kick(m.id)} title="Remove from party">Remove</button>}
@@ -330,8 +331,8 @@ function LobbyTab({ party, list, me, isLeader, search, searching, lobby, data, o
         </div>}
         {party && party.members.length >= 2 && (
           <div className="friendly-toggle segmented" role="radiogroup" aria-label="Match type">
-            <button role="radio" aria-checked={!party.friendly} className={!party.friendly ? 'active' : ''} disabled={!isLeader || busy}
-              onClick={() => lobby?.friendly(false)} title="Matchmaking with other players and bots"><span>Battle royale</span></button>
+            <button role="radio" aria-checked={!party.friendly} className={!party.friendly ? 'active' : ''} disabled={!isLeader || busy || party.members.length > QUEUE_PARTY_MAX}
+              onClick={() => lobby?.friendly(false)} title={party.members.length > QUEUE_PARTY_MAX ? `Parties of more than ${QUEUE_PARTY_MAX} can only play friendly games` : 'Matchmaking with other players and bots'}><span>Battle royale</span></button>
             <button role="radio" aria-checked={party.friendly} className={party.friendly ? 'active' : ''} disabled={!isLeader || busy}
               onClick={() => lobby?.friendly(true)} title="A private match for just your party, on the teams you pick"><span>Friendly game</span></button>
           </div>

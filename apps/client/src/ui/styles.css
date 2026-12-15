@@ -998,3 +998,4 @@ input { border-radius: var(--r-md) !important; }
 .team-chip.t0 { color: #4cc9f0; } .team-chip.t1 { color: #ff6b6b; } .team-chip.t2 { color: #ffd166; } .team-chip.t3 { color: #7bd88f; }
 .friendly-note { margin: 0; color: var(--text-muted, #8b93a1); }
 .kb-row kbd { color: #f2f4f7 !important; font-size: 12px !important; background: rgba(10,11,14,0.85) !important; line-height: 1.4; } .kb-row.listening kbd { color: #4cc9f0 !important; }
+.party-list { max-height: 300px; overflow-y: auto; }
